@@ -233,6 +233,193 @@ export async function addGrant(payload) {
   return { grant: g, demo: true };
 }
 
+/* ---------- إنشاء: موكل / قضية / جلسة / مهمة ----------
+   الكتابات لا تسقط للتجريبي عند فشل الـ API (كبقية الكتابات):
+   في وضع API تُرسل فعلاً وأي خطأ يظهر للمستخدم. */
+export async function createClient(payload) {
+  if ((await api.detectMode()) === 'api') {
+    const d = await api.request(api.ws('/clients'), { method: 'POST', body: payload });
+    return normClient(d.client);
+  }
+  const c = {
+    id: 'c' + Date.now(),
+    type: payload.type || 'individual',
+    full_name: payload.full_name,
+    national_id: payload.national_id || null,
+    commercial_register: payload.commercial_register || null,
+    tax_id: payload.tax_id || null,
+    phone: payload.phone || '',
+    whatsapp: payload.whatsapp || '',
+    address: payload.address || '',
+    job: (payload.extra_data && payload.extra_data.job) || '',
+    code: 'C-' + (1095 + demo.demoClients.length),
+    since: 'ديسمبر 2026',
+    cases_count: 0, balance: 0,
+    last_activity: 'أُضيف الآن من سجلّ الموكلين',
+    status: 'active',
+  };
+  demo.demoClients.unshift(c);
+  return normClient(c);
+}
+
+/* مطابقة تعارض المصالح في الوضع التجريبي — نفس قاعدة الـ Backend:
+   خصم يطابق موكلاً نشطاً بالرقم القومي أو بالاسم الكامل. */
+function demoConflictAlerts(opponents) {
+  const alerts = [];
+  for (const opp of opponents || []) {
+    for (const c of demo.demoClients) {
+      if (c.status !== 'active') continue;
+      const byId = Boolean(opp.national_id && c.national_id && opp.national_id === c.national_id);
+      const byName = c.full_name.trim().toLowerCase() === String(opp.full_name || '').trim().toLowerCase();
+      if (byId || byName) {
+        alerts.push({
+          opponent_name: opp.full_name,
+          matched_client_id: c.id,
+          matched_client_name: c.full_name,
+          match_type: byId ? 'national_id' : 'name',
+          message: `تنبيه تعارض مصالح: الخصم «${opp.full_name}» يطابق الموكل الحالي «${c.full_name}»`,
+        });
+      }
+    }
+  }
+  return alerts;
+}
+
+export async function createCase(payload) {
+  if ((await api.detectMode()) === 'api') {
+    const body = {
+      client_id: payload.client_id,
+      case_number: payload.case_number,
+      case_year: payload.case_year,
+      chamber: payload.chamber || undefined,
+      client_role: payload.client_role || 'plaintiff',
+      subject: payload.subject || undefined,
+      filing_date: payload.filing_date || undefined,
+      notes: payload.notes || undefined,
+      opponents: (payload.opponents || []).length ? payload.opponents : undefined,
+      first_hearing: payload.first_hearing || undefined,
+    };
+    const d = await api.request(api.ws('/cases'), { method: 'POST', body });
+    const clients = await getClients().catch(() => []);
+    const byId = {};
+    clients.forEach((c) => { byId[c.id] = c.full_name; });
+    return {
+      case: normCase(d.case || {}, byId),
+      opponents: d.opponents || [],
+      conflict_alerts: d.conflict_alerts || [],
+      first_hearing: d.first_hearing || null,
+    };
+  }
+  const client = demo.demoClients.find((c) => c.id === payload.client_id);
+  const alerts = demoConflictAlerts(payload.opponents);
+  const k = {
+    id: 'k' + Date.now(),
+    client_id: payload.client_id,
+    case_number: payload.case_number,
+    case_year: payload.case_year,
+    subject: payload.subject || '',
+    type_label: payload.type_label || '',
+    court: payload.court || '',
+    circuit: payload.chamber || '',
+    opponent: (payload.opponents && payload.opponents[0] && payload.opponents[0].full_name) || '',
+    status: 'active', status_label: 'جارية',
+    assigned_name: '',
+    claim_amount: payload.claim_amount || null,
+    filed_date: demo.DEMO_TODAY,
+  };
+  demo.demoCases.unshift(k);
+  if (client) client.cases_count = (client.cases_count || 0) + 1;
+  if (payload.first_hearing) {
+    demo.demoRoll.push({
+      id: 'h' + Date.now(),
+      hearing_date: payload.first_hearing.hearing_date,
+      hearing_time: payload.first_hearing.hearing_time || '',
+      case_id: k.id,
+      case_label: k.case_number + ' لسنة ' + k.case_year,
+      subject: k.subject,
+      client_name: client ? client.full_name : '',
+      court: [k.court, k.circuit].filter(Boolean).join(' — '),
+      assigned_name: '',
+      purpose: 'أول جلسة — قُيّدت مع فتح الملف',
+    });
+  }
+  return {
+    case: { ...k, client_name: client ? client.full_name : '' },
+    opponents: payload.opponents || [],
+    conflict_alerts: alerts,
+    first_hearing: payload.first_hearing || null,
+  };
+}
+
+export async function createHearing(caseId, payload) {
+  if ((await api.detectMode()) === 'api') {
+    const body = {
+      hearing_date: payload.hearing_date,
+      hearing_time: payload.hearing_time || undefined,
+      chamber: payload.chamber || undefined,
+      roll_number: payload.roll_number || undefined,
+    };
+    return api.request(api.ws('/cases/' + caseId + '/hearings'), { method: 'POST', body });
+  }
+  const k = demo.demoCases.find((x) => x.id === caseId);
+  const entry = {
+    id: 'h' + Date.now(),
+    hearing_date: payload.hearing_date,
+    hearing_time: payload.hearing_time || '',
+    case_id: caseId,
+    case_label: k ? k.case_number + ' لسنة ' + k.case_year : '',
+    subject: k ? k.subject : '',
+    client_name: k ? clientName(k.client_id) : '',
+    court: [payload.court || (k && k.court) || '', payload.chamber || (k && k.circuit) || ''].filter(Boolean).join(' — '),
+    assigned_name: k ? k.assigned_name : '',
+    purpose: payload.purpose || 'جلسة جديدة',
+  };
+  demo.demoRoll.push(entry);
+  return { hearing: entry, holiday_warning: null };
+}
+
+export async function adjournHearing(hearingId, payload) {
+  if ((await api.detectMode()) === 'api') {
+    const body = {
+      new_date: payload.new_date,
+      new_time: payload.new_time || undefined,
+      reason: payload.reason || undefined,
+      result_notes: payload.result_notes || undefined,
+    };
+    return api.request(api.ws('/hearings/' + hearingId + '/adjourn'), { method: 'POST', body });
+  }
+  const entry = demo.demoRoll.find((h) => h.id === hearingId);
+  if (entry) {
+    entry.hearing_date = payload.new_date;
+    if (payload.new_time) entry.hearing_time = payload.new_time;
+    entry.purpose = (entry.purpose || 'جلسة') + ' (بعد تأجيل)';
+  }
+  return { hearing: entry || null, next_hearing: entry || null, holiday_warning: null };
+}
+
+export async function createTask(payload) {
+  if ((await api.detectMode()) === 'api') {
+    const d = await api.request(api.ws('/tasks'), { method: 'POST', body: payload });
+    return d.task || d;
+  }
+  const member = demo.demoMembers.find((m) => m.user_id === payload.assignee_user_id);
+  const k = payload.case_id ? demo.demoCases.find((x) => x.id === payload.case_id) : null;
+  const t = {
+    id: 'tk' + Date.now(),
+    title: payload.title,
+    type: payload.type || 'custom',
+    description: payload.description || '',
+    case_label: k ? k.case_number + ' لسنة ' + k.case_year : '',
+    assignee_name: member ? member.full_name : '',
+    due_at: payload.due_at || '',
+    priority: payload.priority || 2,
+    status: 'new', status_label: 'جديدة',
+    mine: payload.assignee_user_id === 'u1',
+  };
+  demo.demoTasks.unshift(t);
+  return t;
+}
+
 export async function getSessions() {
   return tryApi(async () => {
     const d = await api.request('/auth/sessions');

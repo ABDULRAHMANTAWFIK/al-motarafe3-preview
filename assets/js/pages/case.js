@@ -1,6 +1,7 @@
 import { initPage, esc, money, fmtDate, fmtSize, statusMark, wireTabs, toast } from '../app.js';
 import * as data from '../data.js';
 import * as api from '../api.js';
+import { openForm, val } from '../forms.js';
 
 const id = new URLSearchParams(location.search).get('id') || 'k1';
 
@@ -129,6 +130,7 @@ await initPage('cases.html', async (main) => {
 
           <div class="sec-title"><span class="no">٤</span><h2>إجراءات سريعة</h2><span class="line"></span></div>
           <div style="display:flex;flex-direction:column;gap:9px">
+            <button class="btn gold" type="button" id="new-hearing">+ جلسة جديدة لهذه القضية</button>
             <a class="btn" href="hearings.html">فتح رول الجلسات</a>
             <a class="btn ghost" href="tasks.html">مهام مرتبطة بالمكتب</a>
             <button class="btn ghost" type="button" onclick="window.print()">طباعة ملف القضية</button>
@@ -137,6 +139,51 @@ await initPage('cases.html', async (main) => {
       </div>
     </div>`;
   wireTabs(main);
+
+  main.querySelector('#new-hearing').addEventListener('click', () => {
+    openForm({
+      title: 'قيد جلسة جديدة — قضية ' + k.case_number + ' لسنة ' + k.case_year,
+      submitLabel: 'قيد الجلسة',
+      body: `
+        <div class="f-grid">
+          <div class="f-field"><label for="ch-date">تاريخ الجلسة *</label>
+            <input class="inp" id="ch-date" type="date" required></div>
+          <div class="f-field"><label for="ch-time">الوقت</label>
+            <input class="inp" id="ch-time" type="time"></div>
+          <div class="f-field"><label for="ch-chamber">الدائرة</label>
+            <input class="inp" id="ch-chamber" type="text" value="${esc(k.circuit || '')}" placeholder="دائرة نظر الجلسة"></div>
+          <div class="f-field"><label for="ch-roll">رقم الرول</label>
+            <input class="inp" id="ch-roll" type="text" placeholder="اختياري"></div>
+          <div class="f-field"><label for="ch-purpose">الغرض من الحضور</label>
+            <input class="inp" id="ch-purpose" type="text" placeholder="مثال: تقديم مستندات الدخل"></div>
+        </div>`,
+      onSubmit: async (form) => {
+        const payload = {
+          hearing_date: val(form, '#ch-date'),
+          hearing_time: val(form, '#ch-time') || undefined,
+          chamber: val(form, '#ch-chamber') || undefined,
+          roll_number: val(form, '#ch-roll') || undefined,
+          purpose: val(form, '#ch-purpose') || undefined,
+        };
+        const res = await data.createHearing(k.id, payload);
+        if (data.isDemo()) {
+          const list = main.querySelector('.timeline');
+          if (list) {
+            const n = list.children.length + 1;
+            list.insertAdjacentHTML('beforeend', `
+              <li><span class="t-dot">${n}</span>
+                <div class="t-date">${esc(fmtDate(payload.hearing_date))}</div>
+                <div class="t-title">تحديد جلسة</div>
+                <p class="t-desc">جلسة قُيّدت من ملف القضية${payload.purpose ? ' — ' + esc(payload.purpose) : ''}، وتظهر في رول الجلسات.</p></li>`);
+          }
+        }
+        if (res && res.holiday_warning) {
+          return { warnings: [res.holiday_warning.message || 'تاريخ الجلسة يوافق إجازة رسمية للمحاكم'], okMessage: 'قُيّدت الجلسة في سجلّ القضية والرول.' };
+        }
+        toast(data.isDemo() ? 'قُيّدت الجلسة في سجلّ القضية (وضع المعاينة — حفظ محلي للعرض)' : 'قُيّدت الجلسة في سجلّ القضية والرول');
+      },
+    });
+  });
 
   main.querySelectorAll('[data-download]').forEach((btn) => {
     btn.addEventListener('click', async () => {

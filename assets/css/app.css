@@ -119,6 +119,45 @@ table.ledger tbody tr.clickable{cursor:pointer}
 .toolbar{display:flex;gap:14px;flex-wrap:wrap;align-items:center;margin-top:20px}
 .toolbar .spacer{flex:1}
 
+/* ---------- نافذة النماذج المنبثقة ---------- */
+.modal-overlay{
+  position:fixed;inset:0;z-index:65;overflow-y:auto;
+  background:rgba(22,36,47,.58);padding:34px 16px 44px;
+}
+.modal-card{
+  max-width:780px;margin:0 auto;position:relative;
+  background:linear-gradient(180deg,var(--sheet) 0%,var(--sheet-2) 100%);
+  border:1.5px solid var(--ink);outline:1px solid rgba(134,102,28,.4);outline-offset:-8px;
+  box-shadow:0 24px 60px -18px rgba(22,36,47,.55);
+  padding:24px 30px 20px;
+  animation:modal-in .22s ease-out;
+}
+@keyframes modal-in{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.modal-head{
+  display:flex;align-items:center;justify-content:space-between;gap:14px;
+  border-bottom:2.5px solid var(--gold);padding-bottom:9px;margin-bottom:16px;
+}
+.modal-head h3{font-family:var(--font-head);font-weight:700;font-size:24px}
+.modal-x{
+  flex:none;width:34px;height:34px;cursor:pointer;border:1.5px solid var(--rule-dark);
+  background:rgba(255,255,255,.5);color:var(--ink-2);font-size:15px;border-radius:2px;
+}
+.modal-x:hover{border-color:var(--wine);color:var(--wine)}
+.modal-actions{display:flex;gap:12px;align-items:center;margin:6px 0 8px;flex-wrap:wrap}
+.conflict-box{
+  border:1.5px solid var(--wine);background:var(--wine-bg);color:var(--wine);
+  font-size:13.5px;font-weight:700;padding:10px 14px;margin-bottom:14px;
+}
+.conflict-box p{margin:2px 0}
+/* صفوف الخصوم القابلة للإضافة */
+.opp-row{
+  display:grid;grid-template-columns:2fr 1fr 1fr auto;gap:0 12px;align-items:end;
+  border:1px dashed var(--rule-dark);padding:10px 12px 2px;margin-bottom:10px;background:rgba(255,255,255,.3);
+}
+@media (max-width:720px){.opp-row{grid-template-columns:1fr 1fr}}
+.opp-row .f-field{margin-bottom:10px}
+.opp-remove{margin-bottom:10px}
+
 /* بطاقة قسم بسيطة داخل الإعدادات */
 .ledger-box{border:1.5px solid var(--ink);background:rgba(255,255,255,.35);padding:20px 22px 8px;margin-top:16px}
 .ledger-box > h3{font-family:var(--font-head);font-weight:700;font-size:20px;margin-bottom:10px}
