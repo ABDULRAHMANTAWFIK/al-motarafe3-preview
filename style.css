@@ -1,0 +1,429 @@
+/* ============================================================
+   المترافع — هوية «سجلّ المكتب القانوني»
+   ورق عاجي • حبر كحلي • نحاس مطفي • ترويسات وختم وسجلّات مسطّرة
+   ============================================================ */
+
+:root{
+  --paper:#F4EEDF;
+  --paper-deep:#EBE2CB;
+  --sheet:#FDFBF1;
+  --sheet-2:#FAF5E6;
+  --ink:#16242F;
+  --ink-2:#3E4F5C;
+  --ink-faint:#7C7460;
+  --gold:#B08A2E;
+  --gold-deep:#86661C;
+  --gold-soft:#F0E4BC;
+  --rule:#DCD1B4;
+  --rule-dark:#B3A67F;
+  --olive:#5C6B35;
+  --olive-bg:#EEF0DF;
+  --wine:#7C2D3A;
+  --wine-bg:#F6E7E4;
+  --font-brand:'Aref Ruqaa','Amiri',serif;
+  --font-head:'Amiri',serif;
+  --font-body:'IBM Plex Sans Arabic',Tahoma,sans-serif;
+}
+
+*{margin:0;padding:0;box-sizing:border-box}
+
+html{scroll-behavior:smooth}
+
+body{
+  font-family:var(--font-body);
+  color:var(--ink);
+  background-color:var(--paper);
+  background-image:
+    radial-gradient(ellipse 90% 55% at 50% -5%, rgba(176,138,46,.10), transparent 60%),
+    repeating-linear-gradient(0deg, rgba(22,36,47,.028) 0 1px, transparent 1px 30px),
+    repeating-linear-gradient(90deg, rgba(22,36,47,.014) 0 1px, transparent 1px 30px);
+  min-height:100vh;
+  line-height:1.65;
+  -webkit-font-smoothing:antialiased;
+}
+
+a{color:inherit;text-decoration:none}
+::selection{background:var(--gold-soft);color:var(--ink)}
+
+/* ---------- ورقة السجل ---------- */
+.sheet-wrap{max-width:1200px;margin:26px auto 40px;padding:0 18px;position:relative}
+.sheet{
+  position:relative;
+  background:linear-gradient(180deg,var(--sheet) 0%,var(--sheet-2) 100%);
+  border:1px solid var(--rule-dark);
+  outline:1px solid rgba(134,102,28,.35);
+  outline-offset:-9px;
+  box-shadow:0 1px 2px rgba(22,36,47,.06),0 18px 44px -18px rgba(22,36,47,.28);
+  padding:34px 44px 30px;
+}
+.sheet::before{ /* ورقة ثانية تحت الأولى — إحساس رزمة ملفات */
+  content:"";position:absolute;inset:0;z-index:-1;
+  background:var(--paper-deep);border:1px solid var(--rule-dark);
+  transform:rotate(.5deg) translateY(7px);
+}
+
+/* ---------- الترويسة ---------- */
+.letterhead{
+  display:flex;align-items:center;gap:26px;
+  padding-bottom:18px;position:relative;
+}
+.letterhead::after{ /* خط ذهبي مزدوج كحبر الختم */
+  content:"";position:absolute;bottom:0;right:0;left:0;height:5px;
+  border-top:2.5px solid var(--gold);
+  border-bottom:1px solid var(--gold);
+  opacity:.9;
+}
+.lh-center{flex:1;text-align:center}
+.lh-brand{
+  font-family:var(--font-brand);
+  font-size:52px;line-height:1.15;color:var(--ink);
+  letter-spacing:.5px;
+}
+.lh-brand .dot{color:var(--gold)}
+.lh-office{
+  font-family:var(--font-head);font-weight:700;
+  font-size:21px;color:var(--gold-deep);margin-top:2px;
+}
+.lh-meta{
+  font-size:12.5px;color:var(--ink-faint);margin-top:5px;
+  display:flex;justify-content:center;gap:10px;flex-wrap:wrap;
+}
+.lh-meta i{font-style:normal;color:var(--gold)}
+.lh-side{
+  width:170px;flex:none;font-size:12px;color:var(--ink-faint);line-height:1.9;
+}
+.lh-side b{color:var(--ink-2);font-family:var(--font-head);font-size:13.5px}
+.lh-side.left{text-align:left}
+
+/* ختم المكتب الدائري */
+.seal{
+  width:118px;height:118px;flex:none;position:relative;
+  border:2.5px solid var(--gold-deep);border-radius:50%;
+  color:var(--gold-deep);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  text-align:center;transform:rotate(-7deg);
+  opacity:.92;
+  box-shadow:inset 0 0 0 3px var(--sheet), inset 0 0 0 4.5px var(--gold-deep);
+  mix-blend-mode:multiply;
+}
+.seal .s-top{font-family:var(--font-head);font-weight:700;font-size:13.5px;line-height:1.3;padding:0 10px}
+.seal .s-rule{width:52px;border-top:1px solid var(--gold-deep);margin:3px 0}
+.seal svg{width:30px;height:30px}
+.seal .s-bot{font-family:var(--font-head);font-size:12px;line-height:1.35;padding:0 8px}
+.seal .s-city{font-size:10.5px;letter-spacing:.4px}
+
+/* ---------- فهرس الأقسام (تنقّل أفقي) ---------- */
+.index-nav{
+  display:flex;align-items:stretch;gap:0;margin-top:20px;
+  border-top:1px solid var(--rule);border-bottom:1px solid var(--rule);
+  overflow-x:auto;scrollbar-width:none;
+}
+.index-nav::-webkit-scrollbar{display:none}
+.index-nav a{
+  flex:1;min-width:max-content;
+  display:flex;align-items:baseline;gap:9px;justify-content:center;
+  padding:11px 16px 9px;font-size:15px;font-weight:600;color:var(--ink-2);
+  border-inline-start:1px solid var(--rule);
+  position:relative;transition:background .18s,color .18s;white-space:nowrap;
+}
+.index-nav a:first-child{border-inline-start:none}
+.index-nav a .folio{
+  font-family:var(--font-head);font-weight:700;font-size:13px;color:var(--gold);
+}
+.index-nav a:hover{background:rgba(176,138,46,.07);color:var(--ink)}
+.index-nav a.on{color:var(--ink);background:linear-gradient(180deg,rgba(176,138,46,.13),rgba(176,138,46,.04))}
+.index-nav a.on::after{
+  content:"";position:absolute;bottom:-1px;right:14%;left:14%;height:3px;background:var(--gold);
+}
+
+/* ---------- سطر التاريخ ورقم القيد ---------- */
+.dayline{
+  display:flex;justify-content:space-between;align-items:baseline;gap:14px;
+  margin-top:22px;padding-bottom:8px;border-bottom:1px dashed var(--rule-dark);
+  flex-wrap:wrap;
+}
+.dayline .d-date{font-family:var(--font-head);font-weight:700;font-size:19px}
+.dayline .d-date span{color:var(--gold-deep)}
+.dayline .d-ref{font-size:12.5px;color:var(--ink-faint)}
+.dayline .d-ref b{color:var(--ink-2)}
+
+/* ---------- عناوين الأقسام ---------- */
+.sec-title{
+  display:flex;align-items:baseline;gap:12px;margin:30px 0 6px;
+}
+.sec-title h2{
+  font-family:var(--font-head);font-weight:700;font-size:24px;color:var(--ink);
+}
+.sec-title .no{
+  font-family:var(--font-head);font-weight:700;color:var(--gold);
+  border:1.5px solid var(--gold);border-radius:50%;
+  width:30px;height:30px;flex:none;display:inline-flex;align-items:center;justify-content:center;
+  font-size:15px;transform:translateY(3px);
+}
+.sec-title .line{flex:1;border-top:1px solid var(--rule);transform:translateY(-4px)}
+.sec-title .more{font-size:13px;color:var(--gold-deep);font-weight:600;white-space:nowrap}
+.sec-title .more:hover{text-decoration:underline}
+.sec-sub{font-size:13px;color:var(--ink-faint);margin-bottom:10px}
+
+/* ---------- شريط يومية الأرقام ---------- */
+.daybook{
+  display:grid;grid-template-columns:repeat(4,1fr);
+  border:1.5px solid var(--ink);margin-top:24px;background:rgba(255,255,255,.35);
+}
+.daybook .db-cell{padding:16px 20px 13px;border-inline-start:1px solid var(--rule)}
+.daybook .db-cell:first-child{border-inline-start:none}
+.daybook .db-num{
+  font-family:var(--font-head);font-weight:700;font-size:40px;line-height:1.05;color:var(--ink);
+}
+.daybook .db-num small{font-size:19px;color:var(--ink-2)}
+.daybook .db-label{font-size:13.5px;font-weight:600;color:var(--ink-2);margin-top:2px}
+.daybook .db-note{font-size:12px;color:var(--ink-faint)}
+.daybook .db-cell.alert .db-num{color:var(--wine)}
+.daybook .db-cell.alert .db-label{color:var(--wine)}
+
+/* ---------- جداول السجل المسطّرة ---------- */
+.ledger-scroll{overflow-x:auto}
+table.ledger{width:100%;border-collapse:collapse;min-width:640px}
+table.ledger th{
+  font-family:var(--font-head);font-weight:700;font-size:15.5px;color:var(--ink);
+  text-align:right;padding:9px 12px;
+  border-bottom:2.5px solid var(--ink);
+  box-shadow:0 3.5px 0 -2px var(--gold);
+  white-space:nowrap;
+}
+table.ledger td{
+  padding:11px 12px;font-size:14px;color:var(--ink-2);
+  border-bottom:1px solid var(--rule);vertical-align:top;
+}
+table.ledger tbody tr{transition:background .15s}
+table.ledger tbody tr:hover{background:rgba(176,138,46,.055)}
+table.ledger td.serial, table.ledger th.serial{
+  width:52px;text-align:center;font-family:var(--font-head);font-weight:700;
+  color:var(--gold-deep);border-inline-end:1px solid var(--rule);font-size:15px;
+}
+table.ledger .t-strong{color:var(--ink);font-weight:700}
+table.ledger .t-sub{display:block;font-size:12px;color:var(--ink-faint);font-weight:400;margin-top:1px}
+table.ledger .amount{font-weight:700;color:var(--ink);white-space:nowrap}
+table.ledger tr.total-row td{
+  border-top:2px solid var(--ink);border-bottom:none;font-weight:700;color:var(--ink);
+  background:rgba(176,138,46,.06);
+}
+
+/* وسم حالة مكتوب بحبر ملوّن */
+.mark{
+  display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:700;white-space:nowrap;
+}
+.mark::before{content:"";width:8px;height:8px;flex:none;background:currentColor;
+  clip-path:polygon(0 0,100% 0,100% 100%,0 100%);transform:rotate(45deg) scale(.8)}
+.mark.olive{color:var(--olive)}
+.mark.wine{color:var(--wine)}
+.mark.gold{color:var(--gold-deep)}
+.mark.ink{color:var(--ink-2)}
+
+/* ---------- أعمدة غير متماثلة ---------- */
+.cols{display:grid;grid-template-columns:1.9fr 1fr;gap:34px;align-items:start}
+.cols .side{border-inline-start:1px solid var(--rule);padding-inline-start:26px}
+
+/* قيود السجل (نشاطات) */
+.entries{list-style:none}
+.entries li{
+  display:flex;gap:14px;padding:11px 2px;border-bottom:1px solid var(--rule);
+}
+.entries li:last-child{border-bottom:none}
+.entries .e-time{
+  flex:none;width:86px;font-size:12px;color:var(--ink-faint);padding-top:3px;line-height:1.5;
+}
+.entries .e-body{font-size:14px;color:var(--ink-2)}
+.entries .e-body b{color:var(--ink)}
+.entries .e-serial{
+  font-family:var(--font-head);font-weight:700;color:var(--gold);flex:none;padding-top:1px;
+}
+
+/* مواعيد محفوظة */
+.kept{list-style:none}
+.kept li{padding:11px 2px;border-bottom:1px dashed var(--rule)}
+.kept li:last-child{border-bottom:none}
+.kept .k-when{font-family:var(--font-head);font-weight:700;font-size:16px}
+.kept .k-what{font-size:13.5px;color:var(--ink-2)}
+.kept .k-left{font-size:12px;font-weight:700}
+
+/* ---------- أزرار وأدوات ---------- */
+.btn{
+  display:inline-flex;align-items:center;gap:8px;cursor:pointer;
+  font-family:var(--font-body);font-size:14px;font-weight:700;
+  background:var(--ink);color:#F7F1DE;border:1px solid var(--ink);
+  padding:9px 20px;border-radius:2px;
+  box-shadow:0 2px 0 var(--gold);
+  transition:transform .12s, box-shadow .12s, background .15s;
+}
+.btn:hover{background:#22384A}
+.btn:active{transform:translateY(2px);box-shadow:0 0 0 var(--gold)}
+.btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--rule-dark);box-shadow:none}
+.btn.ghost:hover{border-color:var(--gold-deep);color:var(--gold-deep);background:rgba(176,138,46,.06)}
+.btn.gold{background:var(--gold-deep);border-color:var(--gold-deep);box-shadow:0 2px 0 var(--ink)}
+.btn.gold:hover{background:#75591A}
+
+.field-search{
+  display:flex;align-items:center;gap:10px;flex:1;min-width:230px;
+  border:1.5px solid var(--ink);background:rgba(255,255,255,.5);padding:0 14px;
+}
+.field-search svg{flex:none;color:var(--gold-deep)}
+.field-search input{
+  flex:1;border:none;background:transparent;outline:none;height:42px;
+  font-family:var(--font-body);font-size:14.5px;color:var(--ink);
+}
+.field-search input::placeholder{color:var(--ink-faint)}
+
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chip{
+  cursor:pointer;font-family:var(--font-body);font-size:13px;font-weight:600;
+  padding:6px 15px;border:1px solid var(--rule-dark);border-radius:2px;
+  background:transparent;color:var(--ink-2);transition:all .15s;
+}
+.chip:hover{border-color:var(--gold-deep);color:var(--gold-deep)}
+.chip.on{background:var(--ink);color:#F7F1DE;border-color:var(--ink)}
+
+/* ---------- ختم نصي ---------- */
+.stamp{
+  display:inline-block;font-family:var(--font-head);font-weight:700;
+  border:2.5px solid currentColor;border-radius:5px;padding:3px 14px 5px;
+  transform:rotate(-5deg);opacity:.88;letter-spacing:.3px;
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.4);
+  mix-blend-mode:multiply;white-space:nowrap;
+}
+.stamp.wine{color:var(--wine);font-size:19px}
+.stamp.gold{color:var(--gold-deep);font-size:16px}
+.stamp.olive{color:var(--olive);font-size:16px}
+
+/* ---------- ملف القضية: لسان تبويب ---------- */
+.folder-tab{
+  display:inline-flex;align-items:baseline;gap:12px;
+  background:linear-gradient(180deg,#EFE3BC,#E7D8A8);
+  border:1px solid var(--rule-dark);border-bottom:none;
+  padding:9px 26px 7px;margin-inline-start:34px;position:relative;z-index:2;
+  border-radius:10px 3px 0 0;
+  font-family:var(--font-head);font-weight:700;font-size:19px;color:var(--ink);
+  box-shadow:2px -2px 5px -2px rgba(22,36,47,.15);
+}
+.folder-tab small{font-family:var(--font-body);font-weight:600;font-size:12.5px;color:var(--gold-deep)}
+.case-sheet{margin-top:0}
+.case-head{
+  display:flex;justify-content:space-between;gap:20px;align-items:flex-start;flex-wrap:wrap;
+  padding-bottom:14px;border-bottom:2.5px solid var(--ink);box-shadow:0 3.5px 0 -2px var(--gold);
+}
+.case-head h1{font-family:var(--font-head);font-weight:700;font-size:31px;line-height:1.35}
+.case-head h1 .cno{color:var(--gold-deep)}
+.case-head .vs{font-size:14.5px;color:var(--ink-2);margin-top:3px}
+.case-head .vs b{color:var(--ink)}
+.case-stamps{display:flex;gap:16px;align-items:center;padding-top:8px}
+
+/* بيانات على غلاف الملف */
+.cover-grid{
+  display:grid;grid-template-columns:repeat(2,1fr);gap:0 30px;margin-top:6px;
+}
+.cover-grid .cg-item{
+  display:flex;justify-content:space-between;gap:14px;padding:8px 2px;
+  border-bottom:1px dotted var(--rule-dark);font-size:14px;
+}
+.cover-grid .cg-item span{color:var(--ink-faint);flex:none}
+.cover-grid .cg-item b{color:var(--ink);font-weight:600;text-align:left}
+
+/* تبويبات داخل الملف */
+.file-tabs{display:flex;gap:0;margin-top:26px;border-bottom:2px solid var(--ink);overflow-x:auto;scrollbar-width:none}
+.file-tabs::-webkit-scrollbar{display:none}
+.file-tabs button{
+  cursor:pointer;background:transparent;border:none;white-space:nowrap;
+  font-family:var(--font-head);font-weight:700;font-size:17.5px;color:var(--ink-faint);
+  padding:8px 20px 6px;position:relative;transition:color .15s;
+}
+.file-tabs button:hover{color:var(--ink)}
+.file-tabs button.on{color:var(--ink)}
+.file-tabs button.on::after{content:"";position:absolute;bottom:-2px;right:12px;left:12px;height:3.5px;background:var(--gold)}
+.tab-pane{display:none;padding-top:8px}
+.tab-pane.on{display:block;animation:fadein .25s ease}
+@keyframes fadein{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+
+/* سجل القضية الزمني — قيود مرقّمة */
+.timeline{list-style:none;position:relative;margin-top:8px}
+.timeline::before{
+  content:"";position:absolute;top:8px;bottom:8px;inset-inline-start:17px;
+  border-inline-start:1.5px solid var(--rule-dark);
+}
+.timeline li{position:relative;padding:10px 0 14px;padding-inline-start:52px;border-bottom:1px solid var(--rule)}
+.timeline li:last-child{border-bottom:none}
+.timeline .t-dot{
+  position:absolute;inset-inline-start:6px;top:12px;width:24px;height:24px;border-radius:50%;
+  background:var(--sheet);border:1.5px solid var(--gold-deep);color:var(--gold-deep);
+  font-family:var(--font-head);font-weight:700;font-size:13px;
+  display:flex;align-items:center;justify-content:center;z-index:1;
+}
+.timeline li.final .t-dot{background:var(--wine);border-color:var(--wine);color:#FBF3E4}
+.timeline .t-date{font-size:12.5px;color:var(--ink-faint);font-weight:600}
+.timeline .t-title{font-family:var(--font-head);font-weight:700;font-size:18.5px;color:var(--ink);line-height:1.4}
+.timeline .t-desc{font-size:14px;color:var(--ink-2);max-width:62ch}
+.timeline .t-desc b{color:var(--wine)}
+
+/* مستندات */
+.doc-tag{
+  display:inline-block;font-family:var(--font-head);font-weight:700;font-size:11.5px;
+  border:1.5px solid var(--wine);color:var(--wine);border-radius:3px;padding:0 7px 1px;
+  transform:rotate(-2deg);opacity:.85;
+}
+.doc-tag.doc{border-color:var(--gold-deep);color:var(--gold-deep)}
+.doc-tag.img{border-color:var(--olive);color:var(--olive)}
+
+/* شريط نسبة التحصيل — مسطرة نحاسية */
+.meter{height:12px;border:1.5px solid var(--ink);background:rgba(255,255,255,.5);position:relative;margin:10px 0 4px}
+.meter i{position:absolute;top:0;bottom:0;inset-inline-start:0;background:repeating-linear-gradient(90deg,var(--gold) 0 7px,#9A7A24 7px 8px)}
+.meter-cap{display:flex;justify-content:space-between;font-size:12.5px;color:var(--ink-faint)}
+
+/* ---------- تذييل ---------- */
+.colophon{
+  margin-top:36px;padding-top:14px;border-top:1px solid var(--rule);
+  display:flex;justify-content:space-between;gap:14px;flex-wrap:wrap;
+  font-size:12px;color:var(--ink-faint);
+}
+.colophon .brand-line{font-family:var(--font-head);font-weight:700;color:var(--gold-deep);font-size:13.5px}
+.preview-note{
+  display:inline-block;border:1px dashed var(--wine);color:var(--wine);
+  font-size:11.5px;font-weight:700;padding:2px 10px;border-radius:2px;transform:rotate(-1deg);
+}
+
+/* توقيع */
+.sign-line{margin-top:26px;display:flex;justify-content:flex-end}
+.sign-box{text-align:center;width:250px}
+.sign-box .s-space{height:44px;border-bottom:1.5px dashed var(--rule-dark);position:relative}
+.sign-box .s-space .sig{
+  font-family:var(--font-brand);font-size:24px;color:var(--ink-2);
+  position:absolute;bottom:2px;right:0;left:0;transform:rotate(-3deg);opacity:.75;
+}
+.sign-box p{font-size:12.5px;color:var(--ink-faint);margin-top:6px}
+
+/* ---------- تجاوب ---------- */
+@media (max-width:980px){
+  .cols{grid-template-columns:1fr}
+  .cols .side{border-inline-start:none;padding-inline-start:0;border-top:1px solid var(--rule);padding-top:6px}
+  .daybook{grid-template-columns:repeat(2,1fr)}
+  .daybook .db-cell{border-top:1px solid var(--rule)}
+  .daybook .db-cell:nth-child(-n+2){border-top:none}
+  .cover-grid{grid-template-columns:1fr}
+}
+@media (max-width:720px){
+  .sheet{padding:24px 18px 22px;outline-offset:-6px}
+  .letterhead{flex-wrap:wrap;justify-content:center;text-align:center}
+  .lh-side{display:none}
+  .lh-brand{font-size:42px}
+  .seal{width:96px;height:96px;order:-1}
+  .daybook{grid-template-columns:1fr 1fr}
+  .daybook .db-num{font-size:32px}
+  .folder-tab{margin-inline-start:10px;font-size:16.5px}
+  .case-head h1{font-size:25px}
+  .sec-title h2{font-size:21px}
+}
+
+@media print{
+  body{background:#fff}
+  .sheet{box-shadow:none;outline:none}
+  .sheet::before{display:none}
+  .index-nav,.btn,.chips,.field-search{display:none!important}
+}
