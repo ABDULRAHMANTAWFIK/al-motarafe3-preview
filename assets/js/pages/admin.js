@@ -10,6 +10,7 @@ import * as api from '../api.js';
 import * as adm from '../admin-data.js';
 import { esc, toast, fmtDate, fmtDateTime, money, statusMark } from '../app.js';
 import { openForm, val } from '../forms.js';
+import { drawQr } from '../qr.js';
 
 /* ---------- حارس الدخول ---------- */
 const mode = await api.detectMode();
@@ -57,6 +58,149 @@ if (mode === 'api') {
 }
 if (mode === 'demo') document.body.classList.add('demo-mode');
 
+/* ============================================================
+   بوابة التحقق بخطوتين الإلزامية لحساب مشرف المنصة
+   اللوحة خاصة بصاحب المنصة وحده: لا يُفتح أي قسم إدارة قبل
+   تفعيل التحقق بخطوتين (Google Authenticator) على حسابه.
+   حالة التفعيل من الخادم (GET /auth/me ⇒ user.totp_enabled)
+   أو من محاكاة المعاينة المحلية في الوضع التجريبي.
+   ============================================================ */
+async function adminTotpEnabled() {
+  if (mode === 'demo') return api.getDemoTotpEnabled();
+  try {
+    const d = await api.fetchMe();
+    if (d && d.user) {
+      api.updateStoredUser({ totp_enabled: Boolean(d.user.totp_enabled) });
+      return Boolean(d.user.totp_enabled);
+    }
+  } catch { /* عند تعذّر الوصول للخادم نعتمد البيانات المحفوظة عند الدخول */ }
+  return Boolean(user && user.totp_enabled);
+}
+
+if (!(await adminTotpEnabled())) {
+  document.body.insertAdjacentHTML('afterbegin', `
+  <div class="sheet-wrap login-wrap"><div class="sheet">
+    <header class="letterhead" style="justify-content:center">
+      <div class="lh-center">
+        <div class="lh-brand">المترافع<span class="dot">.</span></div>
+        <div class="lh-office">إدارة المنصة — خطوة أمان إلزامية قبل الدخول</div>
+      </div>
+    </header>
+    <div id="totp-gate-body" style="margin-top:18px"></div>
+    <div class="checkline" style="margin-top:16px">
+      <span>المشرف: ${esc(user.full_name || '')}</span>
+      <a href="#" id="gate-logout">تسجيل الخروج</a>
+    </div>
+  </div></div>
+  <div class="demo-badge"><span class="pulse"></span> وضع المعاينة — بيانات تجريبية</div>
+  <div class="toast" id="toast" role="status"></div>`);
+  document.getElementById('gate-logout').addEventListener('click', (e) => { e.preventDefault(); api.logout(); });
+  wireTotpSetup(document.getElementById('totp-gate-body'), {
+    mandatory: true,
+    onEnabled: () => location.reload(),
+  });
+  await new Promise(() => {}); // إيقاف صامت — لا أقسام إدارة قبل إتمام الإعداد
+}
+
+/* ---------- معالج إعداد التحقق بخطوتين (مشترك: البوابة وقسم الأمان) ---------- */
+function recoveryCodesHTML(codes) {
+  return `
+    <div class="form-ok show">فُعّل التحقق بخطوتين على حسابك بنجاح.</div>
+    <div class="conflict-box" style="display:block;margin-top:12px">
+      <p>⚠ <b>أكواد الاسترداد تُعرض مرة واحدة فقط — الآن.</b>
+      احفظها في مكان آمن خارج الهاتف (ورقة في خزنة المكتب مثلاً).
+      كل كود يُستخدم مرة واحدة بدلاً من رمز التطبيق إن فقدت هاتفك،
+      وإعادة توليدها تلغي هذه الأكواد نهائياً.</p>
+    </div>
+    <div class="recovery-grid" dir="ltr">
+      ${codes.map((c) => `<span class="recovery-code">${esc(c)}</span>`).join('')}
+    </div>`;
+}
+
+/** خطوة مسح الرمز + تأكيد أول رمز. setupData من totpSetup(). */
+function renderTotpConfirmStep(container, setupData, { onEnabled, doneLabel = 'حفظت الأكواد — متابعة' } = {}) {
+  container.innerHTML = `
+    <div class="qr-wrap">
+      <canvas class="qr-canvas" id="tz-qr" width="216" height="216"></canvas>
+      <div class="qr-side">
+        <p style="font-size:14px;color:var(--ink-2)">
+          ١) افتح تطبيق <b>Google Authenticator</b> على هاتفك واختر «إضافة حساب» ← «مسح رمز QR».<br>
+          ٢) أو أدخل مفتاح الإعداد يدوياً في التطبيق:
+        </p>
+        <div class="totp-secret" dir="ltr">${esc(setupData.secret || '')}</div>
+        <p style="font-size:14px;color:var(--ink-2)">٣) أدخل الرمز الحالي من التطبيق (٦ أرقام) لتأكيد التفعيل:</p>
+        <form id="tz-confirm-form">
+          <div class="f-field">
+            <label>رمز التأكيد من التطبيق</label>
+            <input class="inp otp-input" id="tz-code" type="text" inputmode="numeric" dir="ltr"
+                   maxlength="6" autocomplete="one-time-code" placeholder="______">
+          </div>
+          <div class="form-error" id="tz-error"></div>
+          <div class="modal-actions">
+            <button class="btn gold" type="submit">تأكيد وتفعيل التحقق بخطوتين</button>
+          </div>
+        </form>
+      </div>
+    </div>`;
+  try { drawQr(container.querySelector('#tz-qr'), setupData.otpauth_url, 216); } catch { /* يبقى المفتاح اليدوي متاحاً */ }
+  container.querySelector('#tz-confirm-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const errBox = container.querySelector('#tz-error');
+    errBox.classList.remove('show');
+    const code = container.querySelector('#tz-code').value.replace(/\D/g, '');
+    if (!/^\d{6}$/.test(code)) {
+      errBox.textContent = 'أدخل الرمز المكوّن من ٦ أرقام كما يظهر في التطبيق';
+      errBox.classList.add('show');
+      return;
+    }
+    try {
+      const res = await adm.totpConfirm(code);
+      container.innerHTML = recoveryCodesHTML(res.recovery_codes || [])
+        + `<div class="modal-actions" style="margin-top:14px">
+             <button class="btn gold" type="button" id="tz-done">${esc(doneLabel)}</button>
+           </div>`;
+      container.querySelector('#tz-done').addEventListener('click', () => { if (onEnabled) onEnabled(); });
+      toast('فُعّل التحقق بخطوتين');
+    } catch (err) {
+      errBox.textContent = err.message || 'تعذّر تأكيد الرمز';
+      errBox.classList.add('show');
+    }
+  });
+}
+
+/** معالج الإعداد الكامل من زر البدء حتى عرض أكواد الاسترداد. */
+function wireTotpSetup(container, { mandatory = false, onEnabled } = {}) {
+  container.innerHTML = `
+    <div class="ledger-box">
+      <h3>حماية لوحة الإدارة بالتحقق بخطوتين</h3>
+      <p style="font-size:14px;color:var(--ink-2);margin-bottom:10px">
+        لوحة إدارة المنصة خاصة بصاحب المنصة وحده، ولا يدخلها أي حساب آخر.
+        لذلك الدخول إليها محمي — إضافة لكلمة المرور — برمز متجدد من تطبيق
+        <b>Google Authenticator</b> على هاتفك الشخصي.
+        ${mandatory ? '<b>إتمام هذا الإعداد إلزامي قبل فتح أي قسم من أقسام الإدارة.</b>' : ''}
+      </p>
+      ${mode === 'demo' ? '<p class="hint">وضع المعاينة: محاكاة كاملة للتدفق — الرمز المرسوم شكلي، وأي رمز من ٦ أرقام يُقبل هنا للعرض فقط.</p>' : ''}
+      <div class="modal-actions">
+        <button class="btn gold" type="button" id="tz-start">بدء إعداد التحقق بخطوتين</button>
+      </div>
+      <div id="tz-step" style="margin-top:14px"></div>
+    </div>`;
+  container.querySelector('#tz-start').addEventListener('click', async (e) => {
+    const btn = e.currentTarget;
+    btn.disabled = true;
+    btn.textContent = 'جارٍ تجهيز مفتاح الإعداد...';
+    try {
+      const setupData = await adm.totpSetup();
+      btn.style.display = 'none';
+      renderTotpConfirmStep(container.querySelector('#tz-step'), setupData, { onEnabled });
+    } catch (err) {
+      toast(err.message || 'تعذّر بدء الإعداد', true);
+      btn.disabled = false;
+      btn.textContent = 'بدء إعداد التحقق بخطوتين';
+    }
+  });
+}
+
 /* ---------- تسميات ---------- */
 const ACCOUNT_TYPES = {
   office_owner: 'صاحب مكتب محاماة', independent_lawyer: 'محامٍ مستقل',
@@ -79,6 +223,7 @@ const SECTIONS = [
   { id: 'tickets', folio: '٠٦', label: 'تذاكر الدعم' },
   { id: 'imports', folio: '٠٧', label: 'طلبات الاستيراد' },
   { id: 'generate', folio: '٠٨', label: 'توليد الإشعارات' },
+  { id: 'security', folio: '٠٩', label: 'الأمان والتحقق بخطوتين' },
 ];
 
 /* ---------- الهيكل ---------- */
@@ -557,6 +702,111 @@ async function renderGenerate(el) {
   });
 }
 
+/* ---------- ٩) الأمان والتحقق بخطوتين ---------- */
+async function renderSecurity(el) {
+  let status = { enabled: Boolean(user && user.totp_enabled) };
+  try { status = await adm.getTotpStatus(); } catch { /* نبقي المحفوظ */ }
+  const enabled = Boolean(status.enabled);
+  el.innerHTML = `
+    ${dayline('الأمان والتحقق بخطوتين', 'لوحة الإدارة لحساب مشرف المنصة وحده — والدخول محمي بـ Google Authenticator')}
+    <div class="ledger-box">
+      <h3>حالة التحقق بخطوتين (TOTP)</h3>
+      <div class="checkline" style="margin-bottom:10px">
+        <span>الحالة الحالية:</span>
+        ${enabled
+          ? statusMark('active', 'مفعّل — الدخول يتطلب رمز التطبيق أو كود استرداد')
+          : statusMark('expired', 'غير مفعّل — أكمل الإعداد بالأسفل (إلزامي للإدارة)')}
+      </div>
+      <p style="font-size:14px;color:var(--ink-2)">
+        عند تفعيله لا يكتمل تسجيل دخولك بكلمة المرور وحدها: تُطلب خطوة ثانية برمز
+        من ٦ أرقام من تطبيق Google Authenticator على هاتفك (يتجدد كل ٣٠ ثانية)،
+        أو بكود استرداد يُستخدم مرة واحدة إن فقدت الهاتف.
+      </p>
+      ${enabled ? `
+      <div class="modal-actions" style="margin-top:12px">
+        <button class="btn" type="button" id="sec-regen">إعادة توليد أكواد الاسترداد</button>
+        <button class="btn danger" type="button" id="sec-disable">تعطيل التحقق بخطوتين</button>
+      </div>
+      <p class="hint" style="margin-top:8px">
+        إعادة التوليد تلغي الأكواد الحالية نهائياً وتتطلب تأكيد كلمة المرور وإعادة مسح رمز QR
+        وتأكيد رمز جديد — لأن الخادم لا يحتفظ بنسخة قابلة للعرض من الأكواد.
+      </p>` : ''}
+    </div>
+    <div id="sec-flow" style="margin-top:16px"></div>`;
+
+  const flow = el.querySelector('#sec-flow');
+  if (!enabled) {
+    wireTotpSetup(flow, { onEnabled: () => renderSecurity(el) });
+    return;
+  }
+
+  el.querySelector('#sec-disable').addEventListener('click', () => {
+    openForm({
+      title: 'تعطيل التحقق بخطوتين',
+      submitLabel: 'تعطيل نهائي',
+      body: `
+        <div class="conflict-box" style="display:block">
+          <p>⚠ <b>تحذير:</b> التعطيل يزيل حماية الخطوة الثانية عن لوحة إدارة المنصة كلها،
+          ويحذف مفتاح الإعداد وأكواد الاسترداد الحالية. سيُطلب منك إتمام الإعداد من جديد
+          قبل فتح أي قسم إدارة في المرة القادمة.</p>
+        </div>
+        <div class="f-field"><label>كلمة المرور الحالية للتأكيد</label>
+          <input class="inp" id="sec-dis-pw" type="password" required autocomplete="current-password"></div>`,
+      onSubmit: async (form) => {
+        const pw = val(form, '#sec-dis-pw');
+        if (!pw) throw new Error('أدخل كلمة المرور الحالية');
+        await adm.totpDisable(pw);
+        toast('عُطّل التحقق بخطوتين — سيُطلب إعداده مجدداً عند الدخول القادم');
+        setTimeout(() => location.reload(), 900);
+      },
+    });
+  });
+
+  el.querySelector('#sec-regen').addEventListener('click', () => {
+    flow.innerHTML = `
+      <div class="ledger-box">
+        <h3>إعادة توليد أكواد الاسترداد</h3>
+        <div class="conflict-box" style="display:block">
+          <p>⚠ ستُلغى أكواد الاسترداد الحالية ومفتاح الإعداد الحالي فور تأكيد كلمة المرور،
+          ثم تُكمل إعادة الإعداد (مسح QR جديد + تأكيد رمز) لتوليد ١٠ أكواد جديدة.
+          لا تتوقف في المنتصف: حتى تُكمل، يبقى التحقق بخطوتين معطّلاً وسيُطلب إعداده عند الدخول القادم.</p>
+        </div>
+        <form id="regen-pw-form">
+          <div class="f-field"><label>كلمة المرور الحالية</label>
+            <input class="inp" id="regen-pw" type="password" required autocomplete="current-password"></div>
+          <div class="form-error" id="regen-error"></div>
+          <div class="modal-actions">
+            <button class="btn gold" type="submit">تأكيد كلمة المرور وبدء إعادة الإعداد</button>
+          </div>
+        </form>
+        <div id="regen-step" style="margin-top:14px"></div>
+      </div>`;
+    flow.querySelector('#regen-pw-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const errBox = flow.querySelector('#regen-error');
+      errBox.classList.remove('show');
+      const pw = flow.querySelector('#regen-pw').value;
+      if (!pw) {
+        errBox.textContent = 'أدخل كلمة المرور الحالية';
+        errBox.classList.add('show');
+        return;
+      }
+      try {
+        await adm.totpDisable(pw);
+        const setupData = await adm.totpSetup();
+        flow.querySelector('#regen-pw-form').style.display = 'none';
+        renderTotpConfirmStep(flow.querySelector('#regen-step'), setupData, {
+          doneLabel: 'حفظت الأكواد الجديدة — إنهاء',
+          onEnabled: () => renderSecurity(el),
+        });
+      } catch (err) {
+        errBox.textContent = err.message || 'تعذّرت إعادة التوليد';
+        errBox.classList.add('show');
+      }
+    });
+  });
+}
+
 const RENDERERS = {
   overview: renderOverview,
   verifications: renderVerifications,
@@ -566,6 +816,7 @@ const RENDERERS = {
   tickets: renderTickets,
   imports: renderImports,
   generate: renderGenerate,
+  security: renderSecurity,
 };
 
 render();

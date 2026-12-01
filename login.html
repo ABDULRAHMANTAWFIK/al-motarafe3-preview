@@ -47,6 +47,33 @@
       <button class="btn gold" type="submit" style="width:100%;justify-content:center">تسجيل الدخول</button>
     </form>
 
+    <form id="form-totp" style="display:none">
+      <div class="sec-title" style="margin-top:6px">
+        <span class="no">٢</span><h2>التحقق بخطوتين</h2><span class="line"></span>
+      </div>
+      <p style="font-size:14px;color:var(--ink-2);margin-bottom:12px">
+        أهلاً <b id="totp-user-name">بك</b> — حسابك محمي بالتحقق بخطوتين.
+        افتح تطبيق <b>Google Authenticator</b> على هاتفك وأدخل الرمز الحالي المكوّن من ٦ أرقام.
+        الرمز يتجدد كل ٣٠ ثانية ومهلة هذه الخطوة ٥ دقائق.
+      </p>
+      <div class="f-field" id="totp-code-field">
+        <label for="totp-code">رمز التحقق (٦ أرقام)</label>
+        <input class="inp otp-input" id="totp-code" type="text" inputmode="numeric" autocomplete="one-time-code"
+               dir="ltr" maxlength="6" placeholder="______">
+      </div>
+      <div class="f-field" id="totp-recovery-field" style="display:none">
+        <label for="totp-recovery">كود الاسترداد (يُستخدم مرة واحدة)</label>
+        <input class="inp otp-input" id="totp-recovery" type="text" dir="ltr" maxlength="30" placeholder="XXXXX-XXXXX" autocomplete="off">
+      </div>
+      <button class="btn gold" type="submit" style="width:100%;justify-content:center">تأكيد الدخول</button>
+      <div class="checkline" style="margin-top:12px;justify-content:space-between">
+        <a href="#" id="totp-use-recovery">استخدام كود استرداد بدلاً من ذلك</a>
+        <a href="#" id="totp-use-code" style="display:none">استخدام رمز التطبيق</a>
+        <a href="#" id="totp-back">← العودة لتسجيل الدخول</a>
+      </div>
+      <p class="hint" id="totp-demo-note" style="display:none">وضع المعاينة: محاكاة للدخول المحمي — أي رمز من ٦ أرقام يُقبل هنا للعرض فقط.</p>
+    </form>
+
     <form id="form-register" style="display:none">
       <div class="f-field">
         <label for="reg-type">نوع الحساب</label>

@@ -231,3 +231,92 @@ export async function generateNotifications() {
     }),
   );
 }
+
+/* ============================================================
+   التحقق بخطوتين (TOTP — Google Authenticator) لحساب المشرف
+   المسارات الفعلية في الـ Backend (auth/routes.js):
+   GET /auth/me (user.totp_enabled) • POST /auth/totp/setup
+   POST /auth/totp/confirm {code} • POST /auth/totp/disable {password}
+   لا يوجد مسار مستقل لإعادة توليد أكواد الاسترداد — إعادة التوليد
+   تتم عبر التعطيل ثم الإعداد من جديد (الـ Backend يحذف الأكواد
+   القديمة ويولّد ١٠ جديدة عند التأكيد).
+   في الوضع التجريبي: محاكاة محلية كاملة بنفس الأشكال.
+   ============================================================ */
+
+function demoBase32Secret() {
+  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+  let s = '';
+  const buf = new Uint8Array(32);
+  crypto.getRandomValues(buf);
+  buf.forEach((b) => { s += alphabet[b % 32]; });
+  return s;
+}
+
+function demoRecoveryCodes() {
+  const codes = [];
+  for (let i = 0; i < 10; i += 1) {
+    const buf = new Uint8Array(5);
+    crypto.getRandomValues(buf);
+    const raw = [...buf].map((b) => b.toString(16).padStart(2, '0')).join('').toUpperCase();
+    codes.push(raw.slice(0, 5) + '-' + raw.slice(5));
+  }
+  return codes;
+}
+
+export async function getTotpStatus() {
+  return read(async () => {
+    const d = await api.fetchMe();
+    if (d && d.user) api.updateStoredUser({ totp_enabled: Boolean(d.user.totp_enabled) });
+    return { enabled: Boolean(d && d.user && d.user.totp_enabled) };
+  }, () => ({ enabled: api.getDemoTotpEnabled(), demo: true }));
+}
+
+/** بدء الإعداد: يعيد { secret, otpauth_url } — التفعيل لا يتم إلا بالتأكيد. */
+export async function totpSetup() {
+  return write(
+    () => api.request('/auth/totp/setup', { method: 'POST', body: {} }),
+    () => {
+      const secret = demoBase32Secret();
+      const label = encodeURIComponent('AlMotarafe3:' + demo.demoAdminUser.phone.replace(/\s/g, ''));
+      return {
+        secret,
+        otpauth_url: `otpauth://totp/${label}?secret=${secret}&issuer=AlMotarafe3&algorithm=SHA1&digits=6&period=30`,
+        enabled: false, demo: true,
+      };
+    },
+  );
+}
+
+/** تأكيد الإعداد برمز من التطبيق: يعيد أكواد الاسترداد (تُعرض مرة واحدة). */
+export async function totpConfirm(code) {
+  return write(
+    async () => {
+      const d = await api.request('/auth/totp/confirm', { method: 'POST', body: { code } });
+      api.updateStoredUser({ totp_enabled: true });
+      return d;
+    },
+    () => {
+      if (!/^\d{6}$/.test(String(code || '').replace(/\D/g, ''))) {
+        throw new Error('في وضع المعاينة يُقبل أي رمز من ٦ أرقام — أدخل ٦ أرقام للمتابعة');
+      }
+      api.setDemoTotpEnabled(true);
+      return { enabled: true, recovery_codes: demoRecoveryCodes(), demo: true };
+    },
+  );
+}
+
+/** تعطيل التحقق بخطوتين بكلمة المرور (يحذف السر وأكواد الاسترداد). */
+export async function totpDisable(password) {
+  return write(
+    async () => {
+      const d = await api.request('/auth/totp/disable', { method: 'POST', body: { password } });
+      api.updateStoredUser({ totp_enabled: false });
+      return d;
+    },
+    () => {
+      if (!password) throw new Error('أدخل كلمة المرور للتعطيل (في المعاينة: أي كلمة مرور)');
+      api.setDemoTotpEnabled(false);
+      return { enabled: false, demo: true };
+    },
+  );
+}

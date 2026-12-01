@@ -50,10 +50,75 @@ formLogin.addEventListener('submit', async (e) => {
     return;
   }
   try {
-    const user = await api.login(phone, password);
+    const res = await api.login(phone, password);
+    if (res && res.totp_required) {
+      challenge = { token: res.totp_token, demo: false };
+      showChallenge({ name: (res.user && res.user.full_name) || 'بك', demo: false });
+      return;
+    }
+    const user = res && res.user;
     location.href = (user && user.account_type === 'platform_admin') ? 'admin.html' : 'index.html';
   } catch (err) {
     showErr(err.message || 'تعذّر تسجيل الدخول');
+  }
+});
+
+/* ---------- خطوة التحقق بخطوتين (تحدّي الدخول) ---------- */
+const formTotp = document.getElementById('form-totp');
+let challenge = null; // { token } لـ API أو { demo:true } لمحاكاة المعاينة
+let totpUseRecovery = false;
+
+function showChallenge({ name, demo }) {
+  document.querySelector('.auth-tabs').style.display = 'none';
+  formLogin.style.display = 'none';
+  formReg.style.display = 'none';
+  const demoBox = document.getElementById('demo-box');
+  if (demoBox) demoBox.style.display = 'none';
+  document.getElementById('totp-user-name').textContent = name || 'بك';
+  document.getElementById('totp-demo-note').style.display = demo ? '' : 'none';
+  formTotp.style.display = '';
+  hideMsgs();
+  setTimeout(() => document.getElementById('totp-code').focus(), 40);
+}
+
+function setTotpMode(recovery) {
+  totpUseRecovery = recovery;
+  document.getElementById('totp-code-field').style.display = recovery ? 'none' : '';
+  document.getElementById('totp-recovery-field').style.display = recovery ? '' : 'none';
+  document.getElementById('totp-use-recovery').style.display = recovery ? 'none' : '';
+  document.getElementById('totp-use-code').style.display = recovery ? '' : 'none';
+  const target = document.getElementById(recovery ? 'totp-recovery' : 'totp-code');
+  if (target) target.focus();
+}
+document.getElementById('totp-use-recovery').addEventListener('click', (e) => { e.preventDefault(); setTotpMode(true); });
+document.getElementById('totp-use-code').addEventListener('click', (e) => { e.preventDefault(); setTotpMode(false); });
+document.getElementById('totp-back').addEventListener('click', (e) => { e.preventDefault(); location.href = 'login.html'; });
+
+formTotp.addEventListener('submit', async (e) => {
+  e.preventDefault(); hideMsgs();
+  const code = document.getElementById('totp-code').value.replace(/\D/g, '');
+  const recovery = document.getElementById('totp-recovery').value.trim();
+  if (totpUseRecovery) {
+    if (!recovery) { showErr('أدخل كود الاسترداد'); return; }
+  } else if (!/^\d{6}$/.test(code)) {
+    showErr('أدخل رمز التحقق المكوّن من ٦ أرقام');
+    return;
+  }
+  if (challenge && challenge.demo) {
+    // محاكاة المعاينة: أي رمز ٦ أرقام (أو كود استرداد) يُقبل للعرض
+    api.startAdminDemoSession();
+    location.href = 'admin.html';
+    return;
+  }
+  if (!challenge || !challenge.token) { showErr('انتهت مهلة خطوة التحقق — سجّل الدخول من جديد'); return; }
+  try {
+    const user = await api.verifyTotpLogin(
+      challenge.token,
+      totpUseRecovery ? { recovery_code: recovery } : { code },
+    );
+    location.href = (user && user.account_type === 'platform_admin') ? 'admin.html' : 'index.html';
+  } catch (err) {
+    showErr(err.message || 'رمز التحقق غير صحيح');
   }
 });
 
@@ -86,6 +151,12 @@ document.getElementById('demo-enter-btn').addEventListener('click', () => {
 });
 
 document.getElementById('admin-demo-btn').addEventListener('click', () => {
+  // إن كان التحقق بخطوتين مفعّلاً في محاكاة المعاينة، يُعرض تحدّي الدخول أولاً
+  if (api.getDemoTotpEnabled()) {
+    challenge = { demo: true };
+    showChallenge({ name: 'مشرف المنصة', demo: true });
+    return;
+  }
   api.startAdminDemoSession();
   location.href = 'admin.html';
 });

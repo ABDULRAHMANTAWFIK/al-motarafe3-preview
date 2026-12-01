@@ -38,6 +38,22 @@ export function getUser() {
   try { return JSON.parse(localStorage.getItem(LS.user) || 'null'); } catch { return null; }
 }
 export function getWorkspaceId() { return localStorage.getItem(LS.workspace); }
+
+/** دمج حقول في بيانات المستخدم المحفوظة محلياً (مثل totp_enabled بعد التفعيل). */
+export function updateStoredUser(patch) {
+  const u = getUser();
+  if (!u) return;
+  localStorage.setItem(LS.user, JSON.stringify({ ...u, ...patch }));
+}
+
+/* حالة التحقق بخطوتين في الوضع التجريبي (محاكاة محلية للمعاينة فقط). */
+const LS_DEMO_TOTP = 'motarafe3.demoTotp';
+export function getDemoTotpEnabled() {
+  try { return JSON.parse(localStorage.getItem(LS_DEMO_TOTP) || 'null') === true; } catch { return false; }
+}
+export function setDemoTotpEnabled(on) {
+  localStorage.setItem(LS_DEMO_TOTP, on ? 'true' : 'false');
+}
 export function setWorkspaceId(id) {
   if (id) localStorage.setItem(LS.workspace, id);
   else localStorage.removeItem(LS.workspace);
@@ -151,13 +167,38 @@ export function ws(path) {
   return '/workspaces/' + encodeURIComponent(id) + path;
 }
 
+/**
+ * بدء الدخول. إن كان الحساب مفعّلاً للتحقق بخطوتين يعيد
+ * { totp_required: true, totp_token, user } دون إنشاء أي جلسة —
+ * وتُكمل الواجهة الخطوة الثانية عبر verifyTotpLogin.
+ * وإلا تُحفظ الجلسة ويعيد { user }.
+ */
 export async function login(phone, password) {
   const data = await request('/auth/login', {
-    method: 'POST', auth: false, body: { phone, password },
+    method: 'POST', auth: false, body: { phone, password, device_type: 'web' },
   });
+  if (data && data.totp_required) {
+    return { totp_required: true, totp_token: data.totp_token, user: data.user };
+  }
+  saveSession(data);
+  await pickWorkspace();
+  return { user: data.user };
+}
+
+/** خطوة الدخول الثانية: رمز TOTP من التطبيق أو كود استرداد (يُستهلك). */
+export async function verifyTotpLogin(totpToken, { code, recovery_code } = {}) {
+  const body = { totp_token: totpToken };
+  if (code) body.code = code;
+  if (recovery_code) body.recovery_code = recovery_code;
+  const data = await request('/auth/totp/verify', { method: 'POST', auth: false, body });
   saveSession(data);
   await pickWorkspace();
   return data.user;
+}
+
+/** بياناتي الحالية من الخادم (تشمل totp_enabled) + عضوياتي. */
+export async function fetchMe() {
+  return request('/auth/me');
 }
 
 export async function register(payload) {

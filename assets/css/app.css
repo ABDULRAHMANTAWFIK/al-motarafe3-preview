@@ -217,3 +217,31 @@ select.inp{appearance:auto}
   .admin-masthead{flex-wrap:wrap;justify-content:center;text-align:center;padding:18px 16px}
   .am-side{text-align:center}
 }
+
+/* ---------- التحقق بخطوتين (TOTP) — بوابة الإدارة وقسم الأمان وشاشة الدخول ---------- */
+.qr-wrap{display:flex;gap:22px;align-items:flex-start;flex-wrap:wrap}
+.qr-canvas{
+  background:#fff;border:1px solid var(--line-strong);border-radius:16px;
+  padding:10px;box-shadow:var(--shadow-soft);flex:none;
+}
+.qr-side{flex:1;min-width:260px;display:flex;flex-direction:column;gap:10px}
+.totp-secret{
+  font-family:ui-monospace,'Courier New',monospace;font-size:16px;font-weight:700;
+  letter-spacing:2px;text-align:center;color:var(--indigo);
+  background:var(--violet-bg);border:1.5px dashed var(--violet);
+  border-radius:12px;padding:10px 12px;word-break:break-all;user-select:all;
+}
+.otp-input{
+  text-align:center;font-size:22px;font-weight:700;letter-spacing:8px;
+  font-family:ui-monospace,'Courier New',monospace;
+}
+.recovery-grid{
+  display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));
+  gap:10px;margin-top:14px;
+}
+.recovery-code{
+  font-family:ui-monospace,'Courier New',monospace;font-size:16px;font-weight:700;
+  letter-spacing:1.5px;text-align:center;color:var(--ink);
+  background:var(--amber-bg);border:1.5px solid var(--amber);
+  border-radius:12px;padding:9px 6px;user-select:all;
+}
