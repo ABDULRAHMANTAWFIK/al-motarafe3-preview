@@ -125,3 +125,180 @@ export const demoFinanceSummary = {
 };
 
 export const demoStats = { activeCases: 128, weekHearings: 14, overdueTasks: 3, clientsTotal: 86 };
+
+/* ---------- الاشتراك والدفع (المرحلة ٣) — محاكاة تجريبية ----------
+   حالة محلية قابلة للتبديل (تجريبي/نشط/سماح/مقفل) محفوظة في
+   localStorage حتى تنعكس على كل الصفحات: بوابة السماح/القفل في
+   app.js وصفحة الاشتراك تقرآن نفس الحالة. الأشكال مطابقة حرفياً
+   لاستجابات الـ Backend (GET /subscription و /personal-upgrade)
+   وحساب المستحقات يطابق computeCharges: أساسي 200 + مقاعد،
+   والسكرتارية مجاناً، ومن يدفع مقعده بنفسه يخرج من فاتورة المكتب. */
+const LS_DEMO_SUB = 'motarafe3.demoSub';
+
+function isoAddDays(iso, days) {
+  const d = new Date(iso + 'T12:00:00');
+  d.setDate(d.getDate() + days);
+  const p = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
+function isoAddMonths(iso, months) {
+  const d = new Date(iso + 'T12:00:00');
+  d.setMonth(d.getMonth() + months);
+  const p = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
+
+function demoSubDatesFor(status) {
+  if (status === 'trial') return { trial_ends_at: isoAddDays(DEMO_TODAY, 1), period_start: null, period_end: null, grace_ends_at: null };
+  if (status === 'active') return { trial_ends_at: isoAddDays(DEMO_TODAY, -40), period_start: isoAddDays(DEMO_TODAY, -10), period_end: isoAddDays(DEMO_TODAY, 20), grace_ends_at: isoAddDays(DEMO_TODAY, 22) };
+  if (status === 'grace') return { trial_ends_at: isoAddDays(DEMO_TODAY, -40), period_start: isoAddDays(DEMO_TODAY, -31), period_end: isoAddDays(DEMO_TODAY, -1), grace_ends_at: isoAddDays(DEMO_TODAY, 1) };
+  return { trial_ends_at: isoAddDays(DEMO_TODAY, -40), period_start: isoAddDays(DEMO_TODAY, -36), period_end: isoAddDays(DEMO_TODAY, -5), grace_ends_at: isoAddDays(DEMO_TODAY, -3) };
+}
+
+function loadDemoSub() {
+  let s = null;
+  try { s = JSON.parse(localStorage.getItem(LS_DEMO_SUB) || 'null'); } catch { s = null; }
+  if (!s || typeof s !== 'object' || !s.status) {
+    s = {
+      status: 'trial', auto_renew: false, invoices: [],
+      upgrade_active: false, upgrade_activated_at: null, upgrade_pending_invoice: null,
+      ...demoSubDatesFor('trial'),
+    };
+    saveDemoSub(s);
+  }
+  return s;
+}
+function saveDemoSub(s) { localStorage.setItem(LS_DEMO_SUB, JSON.stringify(s)); }
+
+export function demoSubscriptionCharges(cycle = 'monthly') {
+  const mult = cycle === 'annual' ? 10 : 1;
+  const items = [{ description: 'الاشتراك الأساسي لمساحة العمل', member_user_id: null, payer: 'workspace', amount_egp: 200 * mult }];
+  const memberCharges = [];
+  for (const m of demoMembers) {
+    if (m.user_id === 'u1' || m.role === 'secretary' || m.status !== 'active') continue;
+    if (!(Number(m.seat_price_egp) > 0)) continue;
+    const amount = Number(m.seat_price_egp) * mult;
+    if (m.seat_payer === 'member') memberCharges.push({ user_id: m.user_id, full_name: m.full_name, amount_egp: amount });
+    else items.push({ description: `مقعد محامٍ إضافي — ${m.full_name}`, member_user_id: m.user_id, payer: 'workspace', amount_egp: amount });
+  }
+  const workspaceTotal = items.reduce((sum, i) => sum + i.amount_egp, 0);
+  const membersTotal = memberCharges.reduce((sum, m) => sum + m.amount_egp, 0);
+  return { cycle, base_egp: 200 * mult, items, workspace_total_egp: workspaceTotal, member_charges: memberCharges, total_egp: workspaceTotal + membersTotal };
+}
+
+export function getDemoSubscription() {
+  const s = loadDemoSub();
+  const monthly = demoSubscriptionCharges('monthly');
+  const annual = demoSubscriptionCharges('annual');
+  return {
+    subscription: {
+      id: 'sub-demo', workspace_id: 'demo', kind: 'workspace_plan',
+      status: s.status, stored_status: s.status,
+      access: s.status === 'grace' ? 'grace' : s.status === 'locked' ? 'locked' : 'full',
+      trial_ends_at: s.trial_ends_at || null,
+      current_period_start: s.period_start || null,
+      current_period_end: s.period_end || null,
+      grace_ends_at: s.grace_ends_at || null,
+      auto_renew: Boolean(s.auto_renew),
+      has_saved_card_token: false,
+    },
+    charges: { monthly, annual },
+    my_obligation_egp: { scope: 'workspace', monthly: monthly.workspace_total_egp, annual: annual.workspace_total_egp },
+    invoices: s.invoices.slice(),
+    payments_configured: true,
+  };
+}
+
+/** تبديل حالة الاشتراك التجريبية لعرض الحالات الأربع في المعاينة. */
+export function setDemoSubStatus(status) {
+  const s = loadDemoSub();
+  s.status = status;
+  Object.assign(s, demoSubDatesFor(status));
+  saveDemoSub(s);
+  return getDemoSubscription();
+}
+
+export function setDemoAutoRenew(on) {
+  const s = loadDemoSub();
+  s.auto_renew = Boolean(on);
+  saveDemoSub(s);
+  return getDemoSubscription().subscription;
+}
+
+/* إنشاء فاتورة تجريبية معلّقة (نفس شكل استجابة checkout) */
+export function demoSubscriptionCheckout(cycle = 'monthly') {
+  const s = loadDemoSub();
+  const charges = demoSubscriptionCharges(cycle);
+  const start = (s.status === 'active' && s.period_end && s.period_end > DEMO_TODAY) ? s.period_end : DEMO_TODAY;
+  const inv = {
+    id: 'inv-demo-' + Date.now(), subscription_id: 'sub-demo', workspace_id: 'demo', user_id: null,
+    amount_egp: charges.workspace_total_egp, billing_cycle: cycle,
+    period_start: start, period_end: isoAddMonths(start, cycle === 'annual' ? 12 : 1),
+    status: 'pending', fawaterk_invoice_ref: 'demo-key-' + Date.now(),
+    fawaterk_invoice_id: String(88000000 + Math.floor(Math.random() * 99999)),
+    created_at: DEMO_TODAY + 'T12:00', paid_at: null,
+  };
+  s.invoices = s.invoices.map((i) => (i.status === 'pending' && !i.user_id ? { ...i, status: 'failed' } : i));
+  s.invoices.unshift(inv);
+  saveDemoSub(s);
+  return {
+    invoice: inv, demo: true,
+    payment: { invoice_id: inv.fawaterk_invoice_id, invoice_key: inv.fawaterk_invoice_ref, payment_data: {}, redirect_to: null },
+  };
+}
+
+/* محاكاة اكتمال الدفع التجريبي: تفعيل/تمديد الاشتراك بفترة الفاتورة */
+export function demoCompleteSubscriptionPayment(invoiceId) {
+  const s = loadDemoSub();
+  const inv = s.invoices.find((i) => i.id === invoiceId);
+  if (!inv) return getDemoSubscription();
+  inv.status = 'paid';
+  inv.paid_at = DEMO_TODAY + 'T12:00';
+  s.status = 'active';
+  s.period_start = inv.period_start;
+  s.period_end = inv.period_end;
+  s.grace_ends_at = isoAddDays(inv.period_end, 2);
+  saveDemoSub(s);
+  return getDemoSubscription();
+}
+
+/* ---------- ترقية الشغل الخاص (+100 مرة واحدة) — تجريبي ---------- */
+export function getDemoPersonalUpgrade() {
+  const s = loadDemoSub();
+  return {
+    personal_upgrade: { is_active: Boolean(s.upgrade_active), activated_at: s.upgrade_activated_at || null, price_egp: 100 },
+    pending_invoice: s.upgrade_pending_invoice || null,
+    payments_configured: true,
+  };
+}
+
+export function demoUpgradeCheckout() {
+  const s = loadDemoSub();
+  const inv = {
+    id: 'inv-demo-upg-' + Date.now(), subscription_id: 'sub-demo-upgrade', workspace_id: 'demo', user_id: 'demo-user',
+    amount_egp: 100, billing_cycle: null, period_start: null, period_end: null,
+    status: 'pending', fawaterk_invoice_ref: 'demo-key-upg-' + Date.now(),
+    fawaterk_invoice_id: String(88500000 + Math.floor(Math.random() * 9999)),
+    created_at: DEMO_TODAY + 'T12:00', paid_at: null,
+  };
+  s.upgrade_pending_invoice = inv;
+  saveDemoSub(s);
+  return {
+    invoice: inv, demo: true,
+    payment: { invoice_id: inv.fawaterk_invoice_id, invoice_key: inv.fawaterk_invoice_ref, payment_data: {}, redirect_to: null },
+  };
+}
+
+export function demoCompleteUpgradePayment() {
+  const s = loadDemoSub();
+  if (s.upgrade_pending_invoice) {
+    s.upgrade_pending_invoice.status = 'paid';
+    s.upgrade_pending_invoice.paid_at = DEMO_TODAY + 'T12:00';
+    s.invoices.unshift({ ...s.upgrade_pending_invoice });
+    s.upgrade_pending_invoice = null;
+  }
+  s.upgrade_active = true;
+  s.upgrade_activated_at = DEMO_TODAY + 'T12:00';
+  saveDemoSub(s);
+  return getDemoPersonalUpgrade();
+}

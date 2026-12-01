@@ -2,13 +2,15 @@
    المترافع — إدارة المنصة (Super Admin)
    لوحة صاحب المنصة: نظرة عامة، تحققات النقابة، مساحات العمل،
    إجازات المحاكم، القوائم العامة، تذاكر الدعم، طلبات الاستيراد،
-   وتشغيل توليد الإشعارات. كل الشاشات مربوطة بوحدة الإدارة
-   الفعلية في الـ Backend (/admin) أو بعيّنات تجريبية محلية.
+   توليد الإشعارات، الأمان والتحقق بخطوتين، والاشتراكات والمدفوعات
+   (المرحلة ٣: حالات فعلية، فواتير، أحداث دفع، تصحيح حالات).
+   كل الشاشات مربوطة بوحدة الإدارة الفعلية في الـ Backend (/admin)
+   أو بعيّنات تجريبية محلية.
    الدخول: حساب platform_admin فقط — المستخدم العادي لا يصل هنا.
    ============================================================ */
 import * as api from '../api.js';
 import * as adm from '../admin-data.js';
-import { esc, toast, fmtDate, fmtDateTime, money, statusMark } from '../app.js';
+import { esc, toast, fmtDate, fmtDateTime, money, statusMark, SUB_STATUS_LABEL, INVOICE_STATUS_LABEL } from '../app.js';
 import { openForm, val } from '../forms.js';
 import { drawQr } from '../qr.js';
 
@@ -224,6 +226,7 @@ const SECTIONS = [
   { id: 'imports', folio: '٠٧', label: 'طلبات الاستيراد' },
   { id: 'generate', folio: '٠٨', label: 'توليد الإشعارات' },
   { id: 'security', folio: '٠٩', label: 'الأمان والتحقق بخطوتين' },
+  { id: 'subscriptions', folio: '١٠', label: 'الاشتراكات والمدفوعات' },
 ];
 
 /* ---------- الهيكل ---------- */
@@ -807,6 +810,154 @@ async function renderSecurity(el) {
   });
 }
 
+/* ---------- ١٠) الاشتراكات والمدفوعات (المرحلة ٣) ---------- */
+const SUB_KIND_LABEL = { workspace_plan: 'خطة مساحة عمل', personal_upgrade: 'ترقية شغل خاص' };
+const PAY_EVENT_LABEL = {
+  webhook_paid: 'Webhook — دفع مؤكد ومفعّل',
+  webhook_paid_duplicate: 'Webhook — دفع مكرر (متجاهَل)',
+  webhook_amount_mismatch: 'Webhook — اختلاف مبلغ (لم يُفعَّل)',
+  webhook_unknown: 'Webhook — حدث غير مصنّف',
+  webhook_invalid_signature: 'Webhook — توقيع غير صالح (مرفوض)',
+  browser_return_ignored: 'عودة متصفح — لا تفعيل منها أبداً',
+  admin_mark_paid: 'تصحيح إدارة — تعليم مدفوعة',
+  admin_mark_failed: 'تصحيح إدارة — تعليم فاشلة',
+  admin_mark_refunded_exception: 'تصحيح إدارة — استرداد استثنائي',
+};
+let subStatusFilter = '';
+let subDetailId = null;
+
+function invoiceMarkAdmin(inv) {
+  const cls = { paid: 'olive', pending: 'gold', failed: 'wine', refunded_exception: 'ink' }[inv.status] || 'ink';
+  return `<span class="mark ${cls}">${esc(INVOICE_STATUS_LABEL[inv.status] || inv.status)}</span>`;
+}
+function sigMark(v) {
+  if (v === true) return '<span class="mark olive">توقيع صالح</span>';
+  if (v === false) return '<span class="mark wine">توقيع غير صالح</span>';
+  return '<span class="mark ink">—</span>';
+}
+
+async function renderSubscriptions(el) {
+  if (subDetailId) { await renderSubscriptionDetail(el, subDetailId); return; }
+  const [list, events] = await Promise.all([
+    adm.getAdminSubscriptions(subStatusFilter),
+    adm.getAdminPayments().catch(() => []),
+  ]);
+  const tabs = [['', 'الكل'], ['trial', 'تجريبي'], ['active', 'نشط'], ['grace', 'سماح'], ['locked', 'مقفل'], ['cancelled', 'ملغي']]
+    .map(([v, l]) => `<button type="button" class="btn small ${subStatusFilter === v ? 'gold' : 'ghost'}" data-stab="${v}">${l}</button>`).join('');
+  el.innerHTML = `
+    ${dayline('اشتراكات المنصة', 'الحالة الفعلية محسوبة من التواريخ في الخادم — والتفعيل لا يتم إلا بـ Webhook موقّع أو تصحيح إدارة موثّق هنا')}
+    <div class="toolbar">${tabs}<span class="spacer"></span><span>المعروض: <b>${list.length}</b></span></div>
+    ${list.length ? `<div class="ledger-scroll"><table class="ledger">
+      <thead><tr><th class="serial">م</th><th>المساحة / الحساب</th><th>النوع</th><th>الحالة الفعلية</th><th>نهاية الفترة / التجربة</th><th>تجديد تلقائي</th><th>أُنشئ</th><th></th></tr></thead>
+      <tbody>${list.map((s, i) => `
+        <tr><td class="serial">${i + 1}</td>
+          <td class="t-strong">${esc(s.workspace_name || '— (حساب)')}<span class="t-sub">${esc(s.owner_name || '')} — ${esc(s.owner_phone || '')}</span></td>
+          <td>${esc(SUB_KIND_LABEL[s.kind] || s.kind)}</td>
+          <td>${statusMark(s.effective_status, SUB_STATUS_LABEL[s.effective_status] || s.effective_status)}${s.effective_status !== s.status ? `<span class="t-sub">المخزّنة: ${esc(SUB_STATUS_LABEL[s.status] || s.status)}</span>` : ''}</td>
+          <td>${fmtDate(s.status === 'trial' || s.effective_status === 'trial' ? s.trial_ends_at : s.current_period_end)}</td>
+          <td>${s.auto_renew ? '<span class="mark olive">مفعّل</span>' : '<span class="mark ink">غير مفعّل</span>'}</td>
+          <td>${fmtDate(s.created_at)}</td>
+          <td><button class="btn small" type="button" data-sub-detail="${s.id}">التفاصيل</button></td></tr>`).join('')}</tbody></table></div>`
+    : '<div class="empty-note">لا اشتراكات بهذه الحالة</div>'}
+
+    <div class="sec-title"><span class="no">ب</span><h2>أحداث الدفع الأخيرة</h2><span class="line"></span></div>
+    ${events.length ? `<div class="ledger-scroll"><table class="ledger">
+      <thead><tr><th class="serial">م</th><th>الوقت</th><th>الحدث</th><th>مبلغ الفاتورة</th><th>حالة الفاتورة</th><th>التوقيع</th></tr></thead>
+      <tbody>${events.slice(0, 30).map((e, i) => `
+        <tr><td class="serial">${i + 1}</td>
+          <td>${fmtDateTime(e.created_at)}</td>
+          <td>${esc(PAY_EVENT_LABEL[e.event_type] || e.event_type)}</td>
+          <td class="amount">${e.invoice_amount != null ? money(e.invoice_amount) + ' ج' : '—'}</td>
+          <td>${e.invoice_status ? esc(INVOICE_STATUS_LABEL[e.invoice_status] || e.invoice_status) : '—'}</td>
+          <td>${sigMark(e.signature_valid)}</td></tr>`).join('')}</tbody></table></div>`
+    : '<div class="empty-note">لا أحداث دفع مسجلة بعد</div>'}`;
+  el.querySelectorAll('[data-stab]').forEach((b) => b.addEventListener('click', () => {
+    subStatusFilter = b.getAttribute('data-stab');
+    renderSubscriptions(el);
+  }));
+  el.querySelectorAll('[data-sub-detail]').forEach((b) => b.addEventListener('click', () => {
+    subDetailId = b.getAttribute('data-sub-detail');
+    renderSubscriptions(el);
+  }));
+}
+
+async function renderSubscriptionDetail(el, id) {
+  const d = await adm.getAdminSubscription(id);
+  const s = d.subscription;
+  el.innerHTML = `
+    ${dayline('اشتراك — ' + (s.workspace_name || s.owner_name || ''), 'بنود الفوترة وفواتيرها وأحداث الدفع المرتبطة بها')}
+    <div class="toolbar"><button class="btn ghost small" type="button" id="sub-back">→ كل الاشتراكات</button>
+      <span class="spacer"></span>${statusMark(s.effective_status, SUB_STATUS_LABEL[s.effective_status] || s.effective_status)}</div>
+    <div class="ledger-box">
+      <h3>بيانات الاشتراك</h3>
+      <div class="f-grid">
+        <div class="f-field"><label>النوع</label><div>${esc(SUB_KIND_LABEL[s.kind] || s.kind)}</div></div>
+        <div class="f-field"><label>المالك</label><div>${esc(s.owner_name || '—')} — ${esc(s.owner_phone || '')}</div></div>
+        <div class="f-field"><label>نهاية التجربة</label><div>${fmtDate(s.trial_ends_at)}</div></div>
+        <div class="f-field"><label>الفترة الحالية</label><div>${fmtDate(s.current_period_start)} ← ${fmtDate(s.current_period_end)}</div></div>
+        <div class="f-field"><label>نهاية السماح</label><div>${fmtDate(s.grace_ends_at)}</div></div>
+        <div class="f-field"><label>التجديد التلقائي / بطاقة محفوظة</label><div>${s.auto_renew ? 'موافقة مسجلة' : 'بلا موافقة'} / ${s.fawaterk_token_ref ? 'توجد بطاقة' : 'لا توجد'}</div></div>
+      </div>
+    </div>
+
+    <div class="sec-title"><span class="no">١</span><h2>بنود الفوترة</h2><span class="line"></span></div>
+    ${d.items.length ? `<div class="ledger-scroll"><table class="ledger">
+      <thead><tr><th class="serial">م</th><th>البند</th><th>الدافع</th><th>المبلغ</th></tr></thead>
+      <tbody>${d.items.map((it, i) => `<tr><td class="serial">${i + 1}</td><td>${esc(it.description)}</td><td>${it.payer === 'member' ? 'العضو نفسه' : 'المكتب'}</td><td class="amount">${money(it.amount_egp)} ج</td></tr>`).join('')}</tbody></table></div>`
+    : '<div class="empty-note">لا بنود فوترة مسجلة بعد (اشتراك تجريبي لم يدفع بعد)</div>'}
+
+    <div class="sec-title"><span class="no">٢</span><h2>الفواتير وتصحيح الحالات</h2><span class="line"></span></div>
+    <p class="sec-sub">التصحيح اليدوي للاستثناءين الموثقين في الشروط فقط (ازدواج خصم / خصم بلا تفعيل) — وكل تصحيح يُسجَّل في سجل التدقيق وأحداث الدفع، وتعليم «مدفوعة» يفعّل الاشتراك بنفس مسار الـ Webhook.</p>
+    ${d.invoices.length ? `<div class="ledger-scroll"><table class="ledger">
+      <thead><tr><th class="serial">م</th><th>التاريخ</th><th>الدورة والفترة</th><th>المبلغ</th><th>الحالة</th><th>مرجع فواتيرك</th><th>تصحيح</th></tr></thead>
+      <tbody>${d.invoices.map((inv, i) => `
+        <tr><td class="serial">${i + 1}</td>
+          <td>${fmtDate(inv.created_at)}</td>
+          <td>${inv.billing_cycle ? (inv.billing_cycle === 'annual' ? 'سنوي' : 'شهري') : 'مرة واحدة'}${inv.period_start ? `<span class="t-sub">${fmtDate(inv.period_start)} ← ${fmtDate(inv.period_end)}</span>` : ''}</td>
+          <td class="amount">${money(inv.amount_egp)} ج</td>
+          <td>${invoiceMarkAdmin(inv)}</td>
+          <td>${esc(inv.fawaterk_invoice_id || '—')}</td>
+          <td>${inv.status !== 'paid' ? `<button class="btn small" type="button" data-fix-invoice="${inv.id}">تصحيح الحالة</button>` : '<span class="mark olive">مقفلة بالدفع</span>'}</td></tr>`).join('')}</tbody></table></div>`
+    : '<div class="empty-note">لا فواتير لهذا الاشتراك بعد</div>'}
+
+    <div class="sec-title"><span class="no">٣</span><h2>أحداث الدفع على فواتيره</h2><span class="line"></span></div>
+    ${d.payment_events.length ? `<div class="ledger-scroll"><table class="ledger">
+      <thead><tr><th class="serial">م</th><th>الوقت</th><th>الحدث</th><th>التوقيع</th><th>عولج</th></tr></thead>
+      <tbody>${d.payment_events.map((e, i) => `
+        <tr><td class="serial">${i + 1}</td><td>${fmtDateTime(e.created_at)}</td>
+          <td>${esc(PAY_EVENT_LABEL[e.event_type] || e.event_type)}</td>
+          <td>${sigMark(e.signature_valid)}</td>
+          <td>${e.processed_at ? fmtDateTime(e.processed_at) : '—'}</td></tr>`).join('')}</tbody></table></div>`
+    : '<div class="empty-note">لا أحداث دفع على فواتير هذا الاشتراك</div>'}`;
+  el.querySelector('#sub-back').addEventListener('click', () => {
+    subDetailId = null;
+    renderSubscriptions(el);
+  });
+  el.querySelectorAll('[data-fix-invoice]').forEach((b) => b.addEventListener('click', () => {
+    const inv = d.invoices.find((x) => x.id === b.getAttribute('data-fix-invoice'));
+    if (!inv) return;
+    openForm({
+      title: 'تصحيح حالة فاتورة — ' + money(inv.amount_egp) + ' ج',
+      submitLabel: 'تطبيق التصحيح',
+      body: `
+        <div class="f-field"><label>الحالة الجديدة</label>
+          <select class="inp" id="fix-status">
+            <option value="paid">مدفوعة — تفعيل الاشتراك بفترة الفاتورة</option>
+            <option value="failed">فاشلة</option>
+            <option value="refunded_exception">استرداد استثنائي (ازدواج خصم / خصم بلا تفعيل)</option>
+          </select>
+          <div class="hint">تعليم «مدفوعة» يمر بمسار تفعيل الـ Webhook نفسه ويُسجَّل في التدقيق — لا تستخدمه إلا بعد التحقق من الدفع فعلياً لدى فواتيرك.</div></div>
+        <div class="f-field"><label>ملاحظة التصحيح</label>
+          <textarea class="inp" id="fix-note" rows="2" maxlength="500" placeholder="سبب التصحيح ومرجعه"></textarea></div>`,
+      onSubmit: async (form) => {
+        await adm.setAdminInvoiceStatus(inv.id, val(form, '#fix-status'), val(form, '#fix-note'));
+        toast('صُحّحت حالة الفاتورة وسُجّل التصحيح');
+        renderSubscriptionDetail(el, id);
+      },
+    });
+  }));
+}
+
 const RENDERERS = {
   overview: renderOverview,
   verifications: renderVerifications,
@@ -817,6 +968,7 @@ const RENDERERS = {
   imports: renderImports,
   generate: renderGenerate,
   security: renderSecurity,
+  subscriptions: renderSubscriptions,
 };
 
 render();

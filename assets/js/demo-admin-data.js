@@ -57,6 +57,79 @@ export const demoCatalogs = {
   ],
 };
 
+/* ---------- الاشتراكات والمدفوعات (المرحلة ٣) ----------
+   الأشكال مطابقة لاستجابات /admin/subscriptions و /admin/payments:
+   الصفوف تحمل effective_status المحسوبة، والتفاصيل تحمل items
+   وinvoices، وأحداث الدفع تحمل signature_valid وحقول الفاتورة. */
+export const demoAdminSubscriptions = [
+  {
+    id: 'as1', workspace_id: 'aw1', user_id: null, kind: 'workspace_plan',
+    workspace_name: 'مكتب الشريف للمحاماة والاستشارات القانونية', workspace_type: 'office',
+    owner_name: 'أ. أحمد الشريف', owner_phone: '0100 111 2233',
+    status: 'active', effective_status: 'active',
+    trial_ends_at: '2026-03-17', current_period_start: '2026-11-20', current_period_end: '2026-12-20',
+    grace_ends_at: '2026-12-22', auto_renew: true, fawaterk_token_ref: 'tok-demo-1',
+    created_at: '2026-03-14T10:00',
+    items: [
+      { id: 'ai1', description: 'الاشتراك الأساسي لمساحة العمل', member_user_id: null, payer: 'workspace', amount_egp: 200 },
+      { id: 'ai2', description: 'مقعد محامٍ إضافي — أ. منى خالد', member_user_id: 'u2', payer: 'workspace', amount_egp: 100 },
+      { id: 'ai3', description: 'مقعد محامٍ إضافي — أ. سارة إبراهيم', member_user_id: 'u4', payer: 'workspace', amount_egp: 100 },
+    ],
+    invoices: [
+      { id: 'inv-a1', subscription_id: 'as1', workspace_id: 'aw1', user_id: null, amount_egp: 400, billing_cycle: 'monthly', period_start: '2026-11-20', period_end: '2026-12-20', status: 'paid', fawaterk_invoice_ref: 'key-demo-a1', fawaterk_invoice_id: '88112233', created_at: '2026-11-20T09:00', paid_at: '2026-11-20T09:02' },
+      { id: 'inv-a0', subscription_id: 'as1', workspace_id: 'aw1', user_id: null, amount_egp: 400, billing_cycle: 'monthly', period_start: '2026-10-20', period_end: '2026-11-20', status: 'paid', fawaterk_invoice_ref: 'key-demo-a0', fawaterk_invoice_id: '88001122', created_at: '2026-10-20T09:00', paid_at: '2026-10-20T09:05' },
+    ],
+  },
+  {
+    id: 'as2', workspace_id: 'aw2', user_id: null, kind: 'workspace_plan',
+    workspace_name: 'مكتب النيل للاستشارات القانونية', workspace_type: 'office',
+    owner_name: 'أ. هاني عبدالمنعم رزق', owner_phone: '0112 908 3345',
+    status: 'trial', effective_status: 'trial',
+    trial_ends_at: '2026-12-03', current_period_start: null, current_period_end: null,
+    grace_ends_at: null, auto_renew: false, fawaterk_token_ref: null,
+    created_at: '2026-11-30T09:30',
+    items: [], invoices: [],
+  },
+  {
+    id: 'as3', workspace_id: 'aw4', user_id: null, kind: 'workspace_plan',
+    workspace_name: 'مكتب العدالة للمحاماة', workspace_type: 'office',
+    owner_name: 'أ. وليد حسن علي', owner_phone: '0155 310 7742',
+    status: 'grace', effective_status: 'grace',
+    trial_ends_at: '2026-01-22', current_period_start: '2026-10-30', current_period_end: '2026-11-29',
+    grace_ends_at: '2026-12-01', auto_renew: false, fawaterk_token_ref: null,
+    created_at: '2026-01-19T12:00',
+    items: [
+      { id: 'ai4', description: 'الاشتراك الأساسي لمساحة العمل', member_user_id: null, payer: 'workspace', amount_egp: 200 },
+      { id: 'ai5', description: 'مقعد محامٍ إضافي', member_user_id: null, payer: 'workspace', amount_egp: 100 },
+    ],
+    invoices: [
+      { id: 'inv-c1', subscription_id: 'as3', workspace_id: 'aw4', user_id: null, amount_egp: 300, billing_cycle: 'monthly', period_start: '2026-11-29', period_end: '2026-12-29', status: 'pending', fawaterk_invoice_ref: 'key-demo-c1', fawaterk_invoice_id: '88334455', created_at: '2026-11-29T10:00', paid_at: null },
+      { id: 'inv-c0', subscription_id: 'as3', workspace_id: 'aw4', user_id: null, amount_egp: 300, billing_cycle: 'monthly', period_start: '2026-11-29', period_end: '2026-12-29', status: 'failed', fawaterk_invoice_ref: 'key-demo-c0', fawaterk_invoice_id: '88330000', created_at: '2026-11-28T10:00', paid_at: null },
+    ],
+  },
+  {
+    id: 'as4', workspace_id: null, user_id: 'u3', kind: 'personal_upgrade',
+    workspace_name: null, workspace_type: null,
+    owner_name: 'أ. عمر فاروق', owner_phone: '0122 333 4455',
+    status: 'active', effective_status: 'active',
+    trial_ends_at: null, current_period_start: null, current_period_end: null,
+    grace_ends_at: null, auto_renew: false, fawaterk_token_ref: null,
+    created_at: '2026-11-15T11:00',
+    items: [
+      { id: 'ai6', description: 'ترقية الشغل الخاص — إضافة شغل خاص لحساب محامٍ إضافي بمكتب', member_user_id: 'u3', payer: 'member', amount_egp: 100 },
+    ],
+    invoices: [
+      { id: 'inv-u1', subscription_id: 'as4', workspace_id: null, user_id: 'u3', amount_egp: 100, billing_cycle: null, period_start: null, period_end: null, status: 'paid', fawaterk_invoice_ref: 'key-demo-u1', fawaterk_invoice_id: '88556677', created_at: '2026-11-15T11:00', paid_at: '2026-11-15T11:01' },
+    ],
+  },
+];
+
+export const demoAdminPaymentEvents = [
+  { id: 'pe1', invoice_id: 'inv-a1', provider: 'fawaterk', provider_ref: 'key-demo-a1', event_type: 'webhook_paid', payload: '{"invoice_id":88112233,"invoice_status":"paid"}', signature_valid: true, processed_at: '2026-11-20T09:02', created_at: '2026-11-20T09:02', invoice_amount: 400, invoice_status: 'paid' },
+  { id: 'pe2', invoice_id: 'inv-c1', provider: 'fawaterk', provider_ref: 'key-demo-c1', event_type: 'webhook_paid', payload: '{"invoice_id":88334455,"invoice_status":"paid"}', signature_valid: false, processed_at: null, created_at: '2026-11-30T08:40', invoice_amount: 300, invoice_status: 'pending' },
+  { id: 'pe3', invoice_id: 'inv-u1', provider: 'fawaterk', provider_ref: 'key-demo-u1', event_type: 'webhook_paid', payload: '{"invoice_id":88556677,"invoice_status":"paid"}', signature_valid: true, processed_at: '2026-11-15T11:01', created_at: '2026-11-15T11:01', invoice_amount: 100, invoice_status: 'paid' },
+];
+
 /* ---------- تذاكر الدعم ---------- */
 export const demoTickets = [
   {

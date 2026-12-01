@@ -320,3 +320,75 @@ export async function totpDisable(password) {
     },
   );
 }
+
+/* ---------- الاشتراكات والمدفوعات (المرحلة ٣) ---------- */
+export async function getAdminSubscriptions(status = '') {
+  return read(async () => {
+    const q = status ? '?status=' + encodeURIComponent(status) : '';
+    const d = await api.request('/admin/subscriptions' + q);
+    return d.subscriptions || [];
+  }, () => demo.demoAdminSubscriptions
+    .map((s) => ({ ...s }))
+    .filter((s) => !status || s.effective_status === status));
+}
+
+export async function getAdminSubscription(id) {
+  return read(async () => {
+    return api.request('/admin/subscriptions/' + encodeURIComponent(id));
+  }, () => {
+    const s = demo.demoAdminSubscriptions.find((x) => x.id === id);
+    if (!s) throw new Error('الاشتراك غير موجود في بيانات المعاينة');
+    const invIds = (s.invoices || []).map((i) => i.id);
+    return {
+      subscription: { ...s },
+      items: s.items || [],
+      invoices: s.invoices || [],
+      payment_events: demo.demoAdminPaymentEvents.filter((e) => invIds.includes(e.invoice_id)),
+    };
+  });
+}
+
+export async function getAdminPayments() {
+  return read(async () => {
+    const d = await api.request('/admin/payments');
+    return d.payment_events || [];
+  }, () => demo.demoAdminPaymentEvents.slice());
+}
+
+/** تصحيح حالة فاتورة يدوياً — الاستثناءان الموثقان في الشروط فقط. */
+export async function setAdminInvoiceStatus(invoiceId, status, note) {
+  return write(
+    () => api.request('/admin/invoices/' + encodeURIComponent(invoiceId) + '/status', {
+      method: 'PATCH', body: { status, note: note || undefined },
+    }),
+    () => {
+      for (const s of demo.demoAdminSubscriptions) {
+        const inv = (s.invoices || []).find((i) => i.id === invoiceId);
+        if (!inv) continue;
+        inv.status = status;
+        if (status === 'paid') {
+          inv.paid_at = '2026-12-01T12:00';
+          if (s.kind === 'workspace_plan' && inv.period_end) {
+            s.status = 'active';
+            s.effective_status = 'active';
+            s.current_period_start = inv.period_start;
+            s.current_period_end = inv.period_end;
+            s.grace_ends_at = null;
+          }
+        }
+        demo.demoAdminPaymentEvents.unshift({
+          id: 'pe' + Date.now(), invoice_id: inv.id, provider: 'fawaterk',
+          provider_ref: inv.fawaterk_invoice_ref || null,
+          event_type: status === 'paid' ? 'admin_mark_paid' : 'admin_mark_' + status,
+          payload: JSON.stringify({ note: note || null }),
+          signature_valid: null, processed_at: '2026-12-01T12:00', created_at: '2026-12-01T12:00',
+          invoice_amount: inv.amount_egp, invoice_status: status,
+        });
+        const ev = demo.demoAdminPaymentEvents.find((e) => e.invoice_id === inv.id && e.signature_valid !== null);
+        if (ev) ev.invoice_status = status;
+        return { invoice: inv, demo: true };
+      }
+      throw new Error('الفاتورة غير موجودة في بيانات المعاينة');
+    },
+  );
+}

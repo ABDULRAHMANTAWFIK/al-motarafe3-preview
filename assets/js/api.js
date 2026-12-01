@@ -128,8 +128,14 @@ export class ApiError extends Error {
     super(message || ('خطأ ' + status));
     this.status = status;
     this.body = body;
+    this.code = (body && body.error && body.error.code) || null;
   }
 }
+
+/* آخر حالة حظر اشتراك رصدتها الطبقة (SUBSCRIPTION_GRACE/LOCKED) —
+   بوابة الواجهة في app.js تقرأها وتستمع للحدث المرافق. */
+let _subBlock = null;
+export function getSubscriptionBlock() { return _subBlock; }
 
 /** طلب HTTP إلى الـ API. يرمي ApiError، وعلى 401 يمسح الجلسة ويحوّل لشاشة الدخول. */
 export async function request(path, { method = 'GET', body, auth = true, raw = false } = {}) {
@@ -155,6 +161,13 @@ export async function request(path, { method = 'GET', body, auth = true, raw = f
   let data = null;
   try { data = text ? JSON.parse(text) : null; } catch { data = null; }
   if (!res.ok) {
+    const code = data && data.error && data.error.code;
+    if (code === 'SUBSCRIPTION_GRACE' || code === 'SUBSCRIPTION_LOCKED') {
+      _subBlock = code;
+      try {
+        window.dispatchEvent(new CustomEvent('motarafe3:subscription-block', { detail: { code } }));
+      } catch { /* بيئة بلا نوافذ */ }
+    }
     const msg = (data && (data.error?.message || data.message || data.error)) || ('خطأ ' + res.status);
     throw new ApiError(res.status, typeof msg === 'string' ? msg : 'طلب غير ناجح', data);
   }

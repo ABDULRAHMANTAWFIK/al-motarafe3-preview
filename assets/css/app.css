@@ -245,3 +245,96 @@ select.inp{appearance:auto}
   background:var(--amber-bg);border:1.5px solid var(--amber);
   border-radius:12px;padding:9px 6px;user-select:all;
 }
+
+/* ---------- الاشتراك والدفع (المرحلة ٣) ---------- */
+/* شريط فترة السماح فوق الصفحات */
+.sub-banner{
+  display:flex;align-items:center;gap:14px;flex-wrap:wrap;
+  margin-top:16px;padding:13px 18px;border-radius:16px;
+  border:1.5px solid var(--amber);background:var(--amber-bg);color:var(--amber-ink);
+  font-size:14px;font-weight:600;box-shadow:var(--shadow-soft);
+}
+.sub-banner .btn{margin-inline-start:auto;flex:none}
+/* بطاقة حالة الاشتراك المتدرجة */
+.sub-hero{
+  position:relative;overflow:hidden;margin-top:22px;
+  background:var(--grad-head);color:#fff;border-radius:28px;padding:22px 24px;
+  box-shadow:0 20px 40px -18px rgba(43,39,107,.5);
+}
+.sub-hero::before{
+  content:"";position:absolute;inset:0;z-index:0;pointer-events:none;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='56' viewBox='0 0 56 56'%3E%3Cpath d='M28 9 L47 28 L28 47 L9 28 Z' fill='none' stroke='rgba(255,255,255,0.10)' stroke-width='1.2'/%3E%3Ccircle cx='28' cy='28' r='2' fill='rgba(255,255,255,0.10)'/%3E%3C/svg%3E");
+}
+.sub-hero-top{position:relative;z-index:1;display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap}
+.sub-status{font-size:21px;font-weight:700}
+.sub-status .mark{font-size:14px;background:rgba(255,255,255,.92);padding:2px 12px;border-radius:999px}
+.sub-status .mark::before{display:none}
+.sub-note{font-size:14px;color:rgba(255,255,255,.88);margin-top:5px;max-width:75ch}
+.sub-pill{
+  flex:none;background:var(--amber);color:#3A2A05;font-weight:700;font-size:13px;
+  padding:6px 14px;border-radius:999px;box-shadow:0 8px 18px -8px rgba(233,161,59,.8);
+}
+.sub-cells{position:relative;z-index:1;display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:16px}
+.sub-cell{background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.28);border-radius:18px;padding:13px 16px 10px}
+.sub-cell .sc-num{font-size:19px;font-weight:700;line-height:1.25}
+.sub-cell .sc-label{font-size:12.5px;color:rgba(255,255,255,.8);margin-top:2px}
+@media (max-width:720px){.sub-cells{grid-template-columns:1fr 1fr}}
+/* مفتاح تبديل (التجديد التلقائي) */
+.switch-row{display:flex;gap:14px;align-items:flex-start}
+.switch{position:relative;flex:none;width:52px;height:30px;display:inline-block;margin-top:2px}
+.switch input{opacity:0;width:0;height:0;position:absolute}
+.switch .track{
+  position:absolute;inset:0;cursor:pointer;border-radius:999px;
+  background:var(--line-strong);transition:background .18s;
+}
+.switch .track::after{
+  content:"";position:absolute;top:3px;inset-inline-start:3px;width:24px;height:24px;border-radius:50%;
+  background:#fff;box-shadow:0 2px 6px rgba(20,16,60,.25);transition:transform .18s;
+}
+.switch input:checked + .track{background:var(--violet)}
+.switch input:checked + .track::after{transform:translateX(-22px)}
+/* شاشة القفل الكامل */
+.lock-wrap{max-width:640px;margin:34px auto 10px}
+.lock-card{
+  background:var(--card);border:1px solid rgba(221,221,232,.7);border-radius:28px;
+  box-shadow:var(--shadow-card);padding:30px 30px 16px;text-align:center;
+}
+.lock-badge{
+  width:74px;height:74px;margin:0 auto 14px;border-radius:50%;
+  background:var(--danger-bg);color:var(--danger);
+  display:flex;align-items:center;justify-content:center;
+}
+.lock-badge svg{width:36px;height:36px}
+.lock-card h2{font-size:24px;font-weight:700;color:var(--ink)}
+.lock-text{font-size:14.5px;color:var(--ink-2);margin:10px auto 18px;max-width:52ch}
+.lock-support{margin-top:26px;text-align:right;border-top:1px solid var(--line);padding-top:18px}
+.lock-support h3{font-size:16.5px;font-weight:700;color:var(--ink);margin-bottom:10px}
+/* مبدّل الحالة التجريبية */
+.demo-switcher{
+  display:flex;align-items:center;gap:12px;flex-wrap:wrap;
+  margin-top:16px;padding:11px 16px;border-radius:14px;
+  border:1.5px dashed var(--line-strong);background:#fff;font-size:13px;
+}
+.demo-switcher .ds-label{font-weight:700;color:var(--ink-2)}
+.lock-card .demo-switcher{text-align:right}
+/* نافذة الدفع */
+.pay-card{max-width:860px}
+.pay-frame{width:100%;height:620px;border:1px solid var(--line);border-radius:16px;background:#fff}
+@media (max-width:720px){.pay-frame{height:70vh}}
+.pay-demo .pd-row{
+  display:flex;justify-content:space-between;gap:14px;padding:9px 2px;
+  border-bottom:1px solid var(--line);font-size:14.5px;color:var(--ink-2);
+}
+.pay-demo .pd-row b{color:var(--ink)}
+.pay-demo .pd-note{
+  margin-top:14px;font-size:13px;color:var(--amber-ink);background:var(--amber-bg);
+  border:1px solid #F0D9A8;border-radius:12px;padding:10px 14px;
+}
+.pay-code{
+  text-align:center;border:1.5px dashed var(--violet);background:var(--violet-bg);
+  border-radius:18px;padding:22px 14px;margin-bottom:12px;
+}
+.pay-code span{display:block;font-size:13.5px;font-weight:700;color:var(--ink-2)}
+.pay-code b{display:block;font-size:30px;letter-spacing:3px;color:var(--indigo);margin-top:4px}
+.pay-code small{display:block;font-size:12.5px;color:var(--muted);margin-top:4px}
+button:disabled{cursor:not-allowed}

@@ -13,6 +13,9 @@ async function tryApi(fn, demoFn) {
   if ((await api.detectMode()) === 'api') {
     try { return await fn(); } catch (e) {
       if (e.status === 401) throw e;
+      /* حالتا السماح/القفل لا تسقطان للتجريبي أبداً — بوابة الواجهة
+         في app.js تتعامل معهما (شريط سماح / شاشة قفل). */
+      if (e.code === 'SUBSCRIPTION_GRACE' || e.code === 'SUBSCRIPTION_LOCKED') throw e;
       console.warn('API fallback to demo:', e.message);
     }
   }
@@ -425,4 +428,77 @@ export async function getSessions() {
     const d = await api.request('/auth/sessions');
     return d.sessions || [];
   }, () => [{ id: 's1', device_name: 'متصفح المعاينة', device_type: 'web', created_at: demo.DEMO_TODAY, current: true }]);
+}
+
+/* ---------- الاشتراك والدفع (المرحلة ٣) ----------
+   قراءة حالة الاشتراك في وضع API لا تسقط للتجريبي عند أي خطأ —
+   الحالة تحكم بوابة السماح/القفل في app.js فلا يجوز أن تكذب.
+   والكتابات (دفع/موافقة/ترقية) تُرسل فعلاً في وضع API كسائر الكتابات. */
+export async function getSubscription() {
+  if ((await api.detectMode()) === 'api') {
+    return api.request(api.ws('/subscription'));
+  }
+  return demo.getDemoSubscription();
+}
+
+export async function subscriptionCheckout(cycle, paymentMethodId) {
+  if ((await api.detectMode()) === 'api') {
+    return api.request(api.ws('/subscription/checkout'), {
+      method: 'POST', body: { cycle, payment_method_id: paymentMethodId || 2 },
+    });
+  }
+  return demo.demoSubscriptionCheckout(cycle);
+}
+
+/** بعد إغلاق نافذة الدفع التجريبية بزر «محاكاة دفع ناجح» فقط. */
+export async function completeDemoSubscriptionPayment(invoiceId) {
+  return demo.demoCompleteSubscriptionPayment(invoiceId);
+}
+
+export async function setAutoRenew(enabled) {
+  if ((await api.detectMode()) === 'api') {
+    const d = await api.request(api.ws('/subscription/auto-renew'), {
+      method: 'PATCH', body: { enabled: Boolean(enabled) },
+    });
+    return d.subscription;
+  }
+  return demo.setDemoAutoRenew(enabled);
+}
+
+export async function getPersonalUpgrade() {
+  if ((await api.detectMode()) === 'api') {
+    return api.request('/personal-upgrade');
+  }
+  return demo.getDemoPersonalUpgrade();
+}
+
+export async function upgradeCheckout(paymentMethodId) {
+  if ((await api.detectMode()) === 'api') {
+    return api.request('/personal-upgrade/checkout', {
+      method: 'POST', body: { payment_method_id: paymentMethodId || 2 },
+    });
+  }
+  return demo.demoUpgradeCheckout();
+}
+
+export async function completeDemoUpgradePayment() {
+  return demo.demoCompleteUpgradePayment();
+}
+
+/** تبديل حالة الاشتراك التجريبية (للمعاينة فقط — يعيد الحالة الجديدة). */
+export function setDemoSubStatus(status) {
+  return demo.setDemoSubStatus(status);
+}
+
+/* ---------- تذاكر الدعم (جهة المستخدم) ---------- */
+export async function createSupportTicket(subject, body) {
+  if ((await api.detectMode()) === 'api') {
+    const payload = { subject, body };
+    const wsId = api.getWorkspaceId();
+    if (wsId && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(wsId)) {
+      payload.workspace_id = wsId;
+    }
+    return api.request('/support/tickets', { method: 'POST', body: payload });
+  }
+  return { ticket: { id: 'tk-demo-' + Date.now(), subject, status: 'open' }, demo: true };
 }

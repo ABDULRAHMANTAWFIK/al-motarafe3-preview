@@ -12,6 +12,7 @@ export const NAV = [
   { href: 'hearings.html', label: 'رول الجلسات' },
   { href: 'tasks.html', label: 'المهام' },
   { href: 'notifications.html', label: 'الإشعارات', badge: 'notif' },
+  { href: 'subscription.html', label: 'الاشتراك' },
   { href: 'settings.html', label: 'إعدادات المكتب' },
 ];
 
@@ -67,7 +68,7 @@ function shellHTML(active) {
  * في وضع API بلا جلسة ⇒ شاشة الدخول. في الوضع التجريبي بلا جلسة
  * ⇒ شاشة الدخول أيضاً (فيها زر دخول المعاينة بنقرة واحدة).
  */
-export async function initPage(active, render) {
+export async function initPage(active, render, opts = {}) {
   const mode = await api.detectMode();
   if (!api.hasSession()) {
     location.href = 'login.html';
@@ -83,12 +84,156 @@ export async function initPage(active, render) {
   if (logout) logout.addEventListener('click', (e) => { e.preventDefault(); api.logout(); });
   refreshUnreadBadge();
   const main = document.getElementById('page-main');
+
+  /* بوابة الاشتراك (المرحلة ٣): سماح ⇒ شريط تنبيه فوق الصفحة مع بقاء
+     قوائم «الشكل» ظاهرة؛ قفل ⇒ شاشة تجديد + دعم تحل محل الصفحة كلها.
+     صفحة الاشتراك نفسها تتجاوز البوابة (skipSubscriptionGate). */
+  if (!opts.skipSubscriptionGate) {
+    window.addEventListener('motarafe3:subscription-block', async (e) => {
+      const code = e.detail && e.detail.code;
+      if (code === 'SUBSCRIPTION_LOCKED') {
+        renderLockScreen(main, await data.getSubscription().catch(() => null));
+      } else if (code === 'SUBSCRIPTION_GRACE') {
+        const fresh = await data.getSubscription().catch(() => null);
+        if (fresh) showGraceBanner(fresh.subscription);
+      }
+    });
+    const gate = await checkSubscriptionGate(main);
+    if (gate === 'locked') return;
+  }
+
   try {
     await render(main);
   } catch (err) {
-    main.innerHTML = `<div class="empty-note">تعذّر تحميل هذه الصفحة: ${esc(err.message || 'خطأ غير معروف')}</div>`;
+    if (err && err.code === 'SUBSCRIPTION_LOCKED') {
+      renderLockScreen(main, await data.getSubscription().catch(() => null));
+    } else if (err && err.code === 'SUBSCRIPTION_GRACE') {
+      main.innerHTML = `
+        <div class="empty-note" style="text-align:right">
+          <b>هذه الصفحة غير متاحة في فترة السماح.</b><br>
+          ترى الآن قوائم بياناتك فقط (الموكلون، القضايا، المهام...) دون فتح ملفاتها —
+          <a class="row-link" href="subscription.html">جدّد اشتراكك</a> لاستعادة الوصول الكامل فوراً.
+        </div>`;
+    } else {
+      main.innerHTML = `<div class="empty-note">تعذّر تحميل هذه الصفحة: ${esc(err.message || 'خطأ غير معروف')}</div>`;
+    }
   }
   animateCounters(main);
+}
+
+/* ---------- بوابة الاشتراك: سماح / قفل ---------- */
+export const SUB_STATUS_LABEL = {
+  trial: 'تجريبي', active: 'نشط', grace: 'فترة سماح', locked: 'مقفل', cancelled: 'ملغي',
+};
+export const INVOICE_STATUS_LABEL = {
+  pending: 'معلّقة', paid: 'مدفوعة', failed: 'فاشلة', refunded_exception: 'استرداد استثنائي',
+};
+
+/** أيام متبقية حتى تاريخ ISO (بالتواريخ فقط). */
+export function daysUntil(iso, fromIso) {
+  if (!iso) return null;
+  const a = new Date(String(iso).slice(0, 10) + 'T12:00:00');
+  const b = new Date(String(fromIso || todayISO()).slice(0, 10) + 'T12:00:00');
+  if (Number.isNaN(a.getTime()) || Number.isNaN(b.getTime())) return null;
+  return Math.round((a.getTime() - b.getTime()) / 86400000);
+}
+
+async function checkSubscriptionGate(main) {
+  let subData = null;
+  try { subData = await data.getSubscription(); } catch { return null; }
+  const s = subData && subData.subscription;
+  if (!s) return null;
+  if (s.access === 'grace') { showGraceBanner(s); return 'grace'; }
+  if (s.access === 'locked') { renderLockScreen(main, subData); return 'locked'; }
+  return null;
+}
+
+export function showGraceBanner(s) {
+  if (document.getElementById('sub-banner')) return;
+  const main = document.getElementById('page-main');
+  if (!main) return;
+  const div = document.createElement('div');
+  div.className = 'sub-banner';
+  div.id = 'sub-banner';
+  div.setAttribute('role', 'alert');
+  div.innerHTML = `
+    <span>أنت الآن في <b>فترة السماح</b> — ترى قوائم بياناتك فقط دون فتحها أو تعديلها أو تنزيلها
+    ${s && s.grace_ends_at ? `، وتنتهي الفترة في <b>${esc(fmtDate(s.grace_ends_at))}</b>` : ''}.
+    بياناتك محفوظة بالكامل ولا تُحذف أبداً.</span>
+    <a class="btn gold small" href="subscription.html">تجديد الاشتراك الآن</a>`;
+  main.parentNode.insertBefore(div, main);
+}
+
+const LOCK_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="4.5" y="10" width="15" height="10" rx="2.5"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/><circle cx="12" cy="15" r="1.6" fill="currentColor" stroke="none"/></svg>`;
+
+/** شاشة القفل الكامل: تجديد + دعم فقط — تحل محل محتوى الصفحة. */
+export function renderLockScreen(main, subData) {
+  if (!main) return;
+  const s = (subData && subData.subscription) || {};
+  main.innerHTML = `
+  <div class="lock-wrap"><div class="lock-card">
+    <div class="lock-badge">${LOCK_SVG}</div>
+    <h2>مساحة العمل مقفلة</h2>
+    <p class="lock-text">
+      انتهى اشتراكك وانقضت فترة السماح${s.current_period_end ? ` (آخر فترة مدفوعة انتهت في <b>${esc(fmtDate(s.current_period_end))}</b>)` : ''}.
+      <b>بياناتك محفوظة بالكامل ولا تُحذف أبداً</b> مهما طالت مدة التوقف —
+      جدّد اشتراكك في أي وقت لتستعيد كل ملفاتك وقضاياك وحساباتك كما هي تماماً.
+    </p>
+    <a class="btn gold" href="subscription.html">تجديد الاشتراك الآن</a>
+    <div class="lock-support">
+      <h3>تحتاج مساعدة؟ — الدعم الفني</h3>
+      <form id="lock-support-form">
+        <div class="f-field"><label for="ls-subject">موضوع الرسالة</label>
+          <input class="inp" id="ls-subject" type="text" required minlength="3" value="مساعدة في تجديد الاشتراك"></div>
+        <div class="f-field"><label for="ls-body">رسالتك</label>
+          <textarea class="inp" id="ls-body" required placeholder="اكتب ما تحتاجه وسيرد عليك فريق المنصة"></textarea></div>
+        <div class="form-error" id="ls-error"></div>
+        <div class="form-ok" id="ls-ok"></div>
+        <button class="btn" type="submit">إرسال إلى الدعم</button>
+      </form>
+    </div>
+    ${data.isDemo() ? demoSubSwitcherHTML(s.status || 'locked') : ''}
+  </div></div>`;
+  const form = main.querySelector('#lock-support-form');
+  if (form) form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const err = main.querySelector('#ls-error');
+    const ok = main.querySelector('#ls-ok');
+    err.classList.remove('show'); ok.classList.remove('show');
+    try {
+      await data.createSupportTicket(
+        main.querySelector('#ls-subject').value.trim(),
+        main.querySelector('#ls-body').value.trim(),
+      );
+      ok.textContent = data.isDemo()
+        ? 'أُرسلت رسالتك (وضع المعاينة — محاكاة محلية، لا تصل لدعم حقيقي).'
+        : 'أُرسلت تذكرتك إلى الدعم الفني — ستجد الرد في تذاكرك عند تجديد الدخول.';
+      ok.classList.add('show');
+      form.reset();
+    } catch (err2) {
+      err.textContent = err2.message || 'تعذّر إرسال الرسالة';
+      err.classList.add('show');
+    }
+  });
+  wireDemoSubSwitcher(main);
+}
+
+/* مبدّل حالة الاشتراك التجريبية — للمعاينة فقط، يعيد تحميل الصفحة */
+export function demoSubSwitcherHTML(current) {
+  const opts = [
+    ['trial', 'تجريبي'], ['active', 'نشط'], ['grace', 'فترة سماح'], ['locked', 'مقفل'],
+  ];
+  return `
+    <div class="demo-switcher">
+      <span class="ds-label">حالة الاشتراك في المعاينة (للعرض فقط):</span>
+      <span class="chips">${opts.map(([v, l]) => `<button type="button" class="chip ${v === current ? 'on' : ''}" data-demo-sub="${v}">${l}</button>`).join('')}</span>
+    </div>`;
+}
+export function wireDemoSubSwitcher(root) {
+  if (!data.isDemo()) return;
+  root.querySelectorAll('[data-demo-sub]').forEach((b) => {
+    b.addEventListener('click', () => { data.setDemoSubStatus(b.getAttribute('data-demo-sub')); location.reload(); });
+  });
 }
 
 async function refreshUnreadBadge() {
