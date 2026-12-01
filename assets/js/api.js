@@ -1,0 +1,172 @@
+/* ============================================================
+   المترافع — طبقة الاتصال بالـ API
+   - عنوان الـ API من window.MOTARAFE3_API أو localStorage
+   - حفظ التوكن والجلسة في localStorage
+   - 401 ⇒ مسح الجلسة وإظهار شاشة الدخول
+   - وضع تجريبي تلقائي عند غياب الـ API أو فشل الاتصال به
+   ============================================================ */
+
+const LS = {
+  base: 'motarafe3.apiBase',
+  token: 'motarafe3.token',
+  refresh: 'motarafe3.refresh',
+  user: 'motarafe3.user',
+  workspace: 'motarafe3.workspaceId',
+  demo: 'motarafe3.demoSession',
+};
+
+let _mode = null; // 'api' | 'demo'
+let _probePromise = null;
+
+export function getApiBase() {
+  const fromWindow = typeof window !== 'undefined' ? window.MOTARAFE3_API : null;
+  const fromLs = localStorage.getItem(LS.base);
+  const base = (fromWindow || fromLs || '').trim();
+  return base ? base.replace(/\/+$/, '') : null;
+}
+
+export function setApiBase(url) {
+  if (url) localStorage.setItem(LS.base, url.replace(/\/+$/, ''));
+  else localStorage.removeItem(LS.base);
+  _mode = null;
+  _probePromise = null;
+}
+
+export function getToken() { return localStorage.getItem(LS.token); }
+export function getUser() {
+  try { return JSON.parse(localStorage.getItem(LS.user) || 'null'); } catch { return null; }
+}
+export function getWorkspaceId() { return localStorage.getItem(LS.workspace); }
+export function setWorkspaceId(id) {
+  if (id) localStorage.setItem(LS.workspace, id);
+  else localStorage.removeItem(LS.workspace);
+}
+
+export function saveSession({ access_token, refresh_token, user }) {
+  if (access_token) localStorage.setItem(LS.token, access_token);
+  if (refresh_token) localStorage.setItem(LS.refresh, refresh_token);
+  if (user) localStorage.setItem(LS.user, JSON.stringify(user));
+  localStorage.removeItem(LS.demo);
+}
+
+export function startDemoSession() {
+  localStorage.setItem(LS.demo, '1');
+  localStorage.setItem(LS.user, JSON.stringify({
+    id: 'demo-user', full_name: 'أ. أحمد الشريف', phone: '0100 000 0000',
+    account_type: 'office_owner',
+  }));
+  setWorkspaceId('demo');
+}
+
+export function clearSession() {
+  [LS.token, LS.refresh, LS.user, LS.workspace, LS.demo].forEach((k) => localStorage.removeItem(k));
+}
+
+export function hasSession() {
+  return Boolean(getToken() || localStorage.getItem(LS.demo));
+}
+
+export function isDemoSession() { return Boolean(localStorage.getItem(LS.demo)); }
+
+/** يحدد الوضع مرة واحدة: API متاح فعلاً أم تجريبي. */
+export function detectMode() {
+  if (_mode) return Promise.resolve(_mode);
+  if (_probePromise) return _probePromise;
+  _probePromise = (async () => {
+    const base = getApiBase();
+    if (!base) { _mode = 'demo'; return _mode; }
+    try {
+      const ctrl = new AbortController();
+      const t = setTimeout(() => ctrl.abort(), 3000);
+      const res = await fetch(base + '/health', { signal: ctrl.signal });
+      clearTimeout(t);
+      _mode = res.ok ? 'api' : 'demo';
+    } catch {
+      _mode = 'demo';
+    }
+    return _mode;
+  })();
+  return _probePromise;
+}
+
+export function getMode() { return _mode; }
+
+export class ApiError extends Error {
+  constructor(status, message, body) {
+    super(message || ('خطأ ' + status));
+    this.status = status;
+    this.body = body;
+  }
+}
+
+/** طلب HTTP إلى الـ API. يرمي ApiError، وعلى 401 يمسح الجلسة ويحوّل لشاشة الدخول. */
+export async function request(path, { method = 'GET', body, auth = true, raw = false } = {}) {
+  const base = getApiBase();
+  if (!base) throw new ApiError(0, 'لا يوجد عنوان API مضبوط');
+  const headers = {};
+  if (body !== undefined) headers['Content-Type'] = 'application/json';
+  if (auth && getToken()) headers.Authorization = 'Bearer ' + getToken();
+  const res = await fetch(base + path, {
+    method,
+    headers,
+    body: body !== undefined ? JSON.stringify(body) : undefined,
+  });
+  if (res.status === 401 && auth) {
+    clearSession();
+    if (!location.pathname.endsWith('login.html')) {
+      location.href = 'login.html?expired=1';
+    }
+    throw new ApiError(401, 'انتهت الجلسة');
+  }
+  if (raw) return res;
+  const text = await res.text();
+  let data = null;
+  try { data = text ? JSON.parse(text) : null; } catch { data = null; }
+  if (!res.ok) {
+    const msg = (data && (data.error?.message || data.message || data.error)) || ('خطأ ' + res.status);
+    throw new ApiError(res.status, typeof msg === 'string' ? msg : 'طلب غير ناجح', data);
+  }
+  return data;
+}
+
+/** مسارات مساحة العمل الحالية. */
+export function ws(path) {
+  const id = getWorkspaceId();
+  return '/workspaces/' + encodeURIComponent(id) + path;
+}
+
+export async function login(phone, password) {
+  const data = await request('/auth/login', {
+    method: 'POST', auth: false, body: { phone, password },
+  });
+  saveSession(data);
+  await pickWorkspace();
+  return data.user;
+}
+
+export async function register(payload) {
+  const data = await request('/auth/register', {
+    method: 'POST', auth: false, body: payload,
+  });
+  saveSession(data);
+  if (data.personal_workspace?.id) setWorkspaceId(data.personal_workspace.id);
+  else await pickWorkspace();
+  return data.user;
+}
+
+async function pickWorkspace() {
+  try {
+    const data = await request('/workspaces/mine');
+    const list = data.workspaces || [];
+    const office = list.find((w) => w.type === 'office') || list[0];
+    if (office) setWorkspaceId(office.id);
+  } catch { /* تُضبط لاحقاً من الإعدادات */ }
+}
+
+export async function logout() {
+  try {
+    if (_mode === 'api' && getToken()) await request('/auth/logout', { method: 'POST' });
+  } catch { /* تجاهل */ }
+  clearSession();
+  location.href = 'login.html';
+}

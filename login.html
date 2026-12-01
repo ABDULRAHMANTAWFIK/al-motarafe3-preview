@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>المترافع — تسجيل الدخول</title>
+<link rel="stylesheet" href="assets/css/fonts.css">
+<link rel="stylesheet" href="assets/css/style.css">
+<link rel="stylesheet" href="assets/css/app.css">
+</head>
+<body>
+
+<div class="sheet-wrap login-wrap">
+  <div class="sheet">
+    <header class="letterhead" style="justify-content:center">
+      <div class="lh-center">
+        <div class="lh-brand">المترافع<span class="dot">.</span></div>
+        <div class="lh-office">مكتب الشريف للمحاماة والاستشارات القانونية</div>
+        <div class="lh-meta"><span>سجلّ إدارة مكاتب المحاماة — دخول أعضاء المكتب</span></div>
+      </div>
+    </header>
+
+    <div class="auth-tabs">
+      <button class="on" id="tab-login" type="button">تسجيل الدخول</button>
+      <button id="tab-register" type="button">حساب جديد</button>
+    </div>
+
+    <div class="form-error" id="form-error"></div>
+    <div class="form-ok" id="form-ok"></div>
+
+    <form id="form-login">
+      <div class="f-field">
+        <label for="login-phone">رقم الهاتف</label>
+        <input class="inp" id="login-phone" type="tel" required placeholder="01xxxxxxxxx" autocomplete="username">
+      </div>
+      <div class="f-field">
+        <label for="login-password">كلمة المرور</label>
+        <input class="inp" id="login-password" type="password" required placeholder="كلمة المرور" autocomplete="current-password">
+      </div>
+      <button class="btn gold" type="submit" style="width:100%;justify-content:center">دخول إلى سجلّ المكتب</button>
+    </form>
+
+    <form id="form-register" style="display:none">
+      <div class="f-field">
+        <label for="reg-type">نوع الحساب</label>
+        <select class="inp" id="reg-type">
+          <option value="office_owner">صاحب مكتب محاماة</option>
+          <option value="independent_lawyer">محامٍ مستقل</option>
+          <option value="secretary">سكرتير</option>
+        </select>
+      </div>
+      <div class="f-grid">
+        <div class="f-field">
+          <label for="reg-name">الاسم الكامل</label>
+          <input class="inp" id="reg-name" type="text" required placeholder="الاسم كما في كارنيه النقابة">
+        </div>
+        <div class="f-field">
+          <label for="reg-phone">رقم الهاتف</label>
+          <input class="inp" id="reg-phone" type="tel" required placeholder="01xxxxxxxxx">
+        </div>
+        <div class="f-field">
+          <label for="reg-bar">رقم القيد بالنقابة (للمحامين)</label>
+          <input class="inp" id="reg-bar" type="text" placeholder="اختياري الآن — يُراجع قبل التفعيل">
+        </div>
+        <div class="f-field">
+          <label for="reg-password">كلمة المرور</label>
+          <input class="inp" id="reg-password" type="password" required minlength="8" placeholder="8 أحرف على الأقل">
+        </div>
+      </div>
+      <button class="btn gold" type="submit" style="width:100%;justify-content:center">إنشاء الحساب والدخول</button>
+      <p style="font-size:12.5px;color:var(--ink-faint);margin-top:10px">التحقق بالنقابة يُسجَّل «قيد المراجعة» ولا يمنع الدخول في هذه المرحلة.</p>
+    </form>
+
+    <div class="demo-enter" id="demo-box" style="display:none">
+      <p id="api-note">هذه النسخة في وضع المعاينة — ادخل مباشرة للتجول في السجل ببيانات تجريبية.</p>
+      <button class="btn" type="button" id="demo-enter-btn">دخول المعاينة التجريبية</button>
+    </div>
+
+    <div class="ledger-box" style="margin-top:20px">
+      <h3>ربط خادم الـ API</h3>
+      <div class="f-field">
+        <label for="api-base">عنوان الـ API (اختياري)</label>
+        <input class="inp" id="api-base" type="url" dir="ltr" placeholder="https://api.example.com">
+        <div class="hint">من دونه تعمل النسخة في وضع المعاينة ببيانات تجريبية.</div>
+      </div>
+      <button class="btn ghost" type="button" id="save-base">حفظ العنوان</button>
+    </div>
+
+    <footer class="colophon">
+      <span><span class="brand-line">المترافع</span> — سجلّ إدارة مكاتب المحاماة</span>
+      <span class="preview-note">لا شاشات دفع أو اشتراكات في هذه المرحلة</span>
+    </footer>
+  </div>
+</div>
+
+<div class="demo-badge"><span class="pulse"></span> وضع المعاينة — بيانات تجريبية</div>
+<div class="toast" id="toast" role="status"></div>
+<script type="module" src="assets/js/pages/login.js"></script>
+</body>
+</html>
