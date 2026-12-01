@@ -1,18 +1,18 @@
 /* ============================================================
-   المترافع — هيكل التطبيق المشترك (ترويسة + فهرس + تذييل)
-   وأدوات العرض المشتركة بين الشاشات.
+   المترافع — هيكل التطبيق المشترك (ترويسة زجاجية + تنقّل أقراص)
+   وأدوات العرض المشتركة بين الشاشات — اتجاه التصميم v2.
    ============================================================ */
 import * as api from './api.js';
 import * as data from './data.js';
 
 export const NAV = [
-  { href: 'index.html', folio: '٠١', label: 'سجل اليوم' },
-  { href: 'clients.html', folio: '٠٢', label: 'سجل الموكلين' },
-  { href: 'cases.html', folio: '٠٣', label: 'ملفات القضايا' },
-  { href: 'hearings.html', folio: '٠٤', label: 'رول الجلسات' },
-  { href: 'tasks.html', folio: '٠٥', label: 'المهام' },
-  { href: 'notifications.html', folio: '٠٦', label: 'الإشعارات', badge: 'notif' },
-  { href: 'settings.html', folio: '٠٧', label: 'إعدادات المكتب' },
+  { href: 'index.html', label: 'اليوم' },
+  { href: 'clients.html', label: 'الموكلون' },
+  { href: 'cases.html', label: 'القضايا' },
+  { href: 'hearings.html', label: 'رول الجلسات' },
+  { href: 'tasks.html', label: 'المهام' },
+  { href: 'notifications.html', label: 'الإشعارات', badge: 'notif' },
+  { href: 'settings.html', label: 'إعدادات المكتب' },
 ];
 
 const SEAL_SVG = `<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
@@ -27,39 +27,34 @@ function shellHTML(active) {
   const user = api.getUser();
   const nav = NAV.map((n) => `
     <a href="${n.href}" class="${n.href === active ? 'on' : ''}">
-      <span class="folio">${n.folio}</span> ${n.label}
+      ${n.label}
       ${n.badge === 'notif' ? '<span class="unread-dot" id="nav-unread"></span>' : ''}
     </a>`).join('');
+  const initial = user && user.full_name ? esc(user.full_name.trim().charAt(0)) : '؟';
   return `
   <div class="sheet-wrap"><div class="sheet">
-    <header class="letterhead">
-      <div class="seal" aria-hidden="true">
-        <div class="s-top">مكتب الشريف</div><div class="s-rule"></div>${SEAL_SVG}
-        <div class="s-rule"></div><div class="s-bot">للمحاماة والاستشارات</div><div class="s-city">بني سويف</div>
-      </div>
-      <div class="lh-center">
-        <div class="lh-brand">المترافع<span class="dot">.</span></div>
-        <div class="lh-office">مكتب الشريف للمحاماة والاستشارات القانونية</div>
-        <div class="lh-meta">
-          <span>شارع الجمهورية — بني سويف</span><i>•</i>
-          <span>هاتف: 082 235 4410</span><i>•</i>
-          <span>office@almotarafe3.com</span>
+    <header class="topbar">
+      <div class="tb-row">
+        <a class="tb-brand" href="index.html">
+          <span class="tb-logo">${SEAL_SVG}</span>
+          <span class="tb-names">
+            <span class="tb-name">المترافع<span class="dot">.</span></span>
+            <span class="tb-office">مكتب الشريف للمحاماة والاستشارات القانونية</span>
+          </span>
+        </a>
+        <div class="tb-side">
+          ${user ? `<span class="tb-user"><span class="tb-avatar">${initial}</span><span>${esc(user.full_name)}</span></span>` : ''}
+          <a href="#" id="logout-link" class="tb-logout">تسجيل الخروج</a>
         </div>
       </div>
-      <div class="lh-side left">
-        <b>سجلّ قيد المكتب</b><br>
-        قيد رقم 47 لسنة 2026<br>
-        ${user ? 'المستخدم: ' + esc(user.full_name) + '<br>' : ''}
-        <a href="#" id="logout-link" style="color:var(--wine);font-weight:700">تسجيل الخروج ←</a>
-      </div>
+      <nav class="index-nav">${nav}</nav>
     </header>
-    <nav class="index-nav">${nav}</nav>
     <div class="mode-line" role="note">
       <span>وضع المعاينة — بيانات تجريبية: لا يوجد خادم API متصل بهذه النسخة، وكل ما تراه بيانات عرض. اربط عنوان الـ API من صفحة الإعدادات للعمل على بياناتك الحقيقية.</span>
     </div>
     <main id="page-main"></main>
     <footer class="colophon">
-      <span><span class="brand-line">المترافع</span> — سجلّ إدارة مكاتب المحاماة</span>
+      <span><span class="brand-line">المترافع</span> — منصة إدارة مكاتب المحاماة</span>
       <span class="preview-note" id="foot-note">بيانات تجريبية للعرض فقط</span>
     </footer>
   </div></div>

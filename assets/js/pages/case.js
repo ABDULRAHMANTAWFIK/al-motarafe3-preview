@@ -113,10 +113,10 @@ await initPage('cases.html', async (main) => {
         <aside class="side">
           <div class="sec-title" style="margin-top:4px"><span class="no">٢</span><h2>المواعيد المحفوظة</h2><span class="line"></span></div>
           ${deadlines.length ? deadlines.map((d) => `
-            <div style="border:1.5px solid var(--wine);background:var(--wine-bg);padding:14px 16px 11px;margin-bottom:12px;position:relative">
-              <div style="font-size:12.5px;font-weight:700;color:var(--wine)">${esc(d.type_label || d.title || 'ميعاد إجرائي')}</div>
-              <div style="font-family:var(--font-head);font-weight:700;font-size:21px;margin:3px 0">${esc(fmtDate(d.due_date))}</div>
-              <div style="font-size:13px;color:var(--ink-2)">متبقٍّ ${d.days_remaining ?? '—'} يوم من اليوم</div>
+            <div class="deadline-card">
+              <div class="dl-type">${esc(d.type_label || d.title || 'ميعاد إجرائي')}</div>
+              <div class="dl-date">${esc(fmtDate(d.due_date))}</div>
+              <div class="dl-left">متبقٍّ ${d.days_remaining ?? '—'} يوم من اليوم</div>
             </div>`).join('')
           : '<p style="font-size:13.5px;color:var(--ink-faint)">لا مواعيد إجرائية محفوظة لهذه القضية.</p>'}
 

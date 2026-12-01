@@ -41,7 +41,7 @@ if (mode === 'api') {
     </div>
     <div class="demo-enter" style="display:block;margin-top:16px">
       <button class="btn gold" type="button" id="blocked-admin-enter" style="width:100%;justify-content:center">دخول تجريبي لإدارة المنصة</button>
-      <button class="btn ghost" type="button" id="blocked-office-enter" style="width:100%;justify-content:center;margin-top:10px">العودة إلى سجلّ المكتب</button>
+      <button class="btn ghost" type="button" id="blocked-office-enter" style="width:100%;justify-content:center;margin-top:10px">العودة إلى تطبيق المكتب</button>
     </div>
   </div></div>
   <div class="demo-badge"><span class="pulse"></span> وضع المعاينة — بيانات تجريبية</div>`);
@@ -88,21 +88,21 @@ document.body.insertAdjacentHTML('afterbegin', `
     <div class="am-seal">إدارة<br>المنصة</div>
     <div class="am-center">
       <div class="am-brand">المترافع<span class="dot">.</span> — إدارة المنصة</div>
-      <div class="am-sub">لوحة تحكم صاحب المنصة في كل المكاتب والحسابات — ليست سجلّ مكتب</div>
+      <div class="am-sub">لوحة تحكم صاحب المنصة في كل المكاتب والحسابات — ليست واجهة مكتب</div>
     </div>
     <div class="am-side">
       المشرف: ${esc(user.full_name || '')}<br>
-      <a href="index.html">سجلّ المكتب ←</a> ·
+      <a href="index.html">تطبيق المكتب ←</a> ·
       <a href="#" id="admin-logout">تسجيل الخروج</a>
     </div>
   </header>
   <nav class="index-nav admin-nav">
-    ${SECTIONS.map((s) => `<a href="#${s.id}" data-sec="${s.id}"><span class="folio">${s.folio}</span> ${s.label}</a>`).join('')}
+    ${SECTIONS.map((s) => `<a href="#${s.id}" data-sec="${s.id}">${s.label}</a>`).join('')}
   </nav>
   <div class="mode-line" role="note">
     <span>وضع المعاينة — بيانات تجريبية: إجراءات الإدارة هنا تنعكس على عيّنات محلية فقط. عند ربط الـ API بحساب مشرف منصة تُنفَّذ على بيانات المنصة الحقيقية.</span>
   </div>
-  <main id="admin-main"><div class="loading-note">جارٍ فتح سجلّ الإدارة...</div></main>
+  <main id="admin-main"><div class="loading-note">جارٍ فتح لوحة الإدارة...</div></main>
   <footer class="colophon">
     <span><span class="brand-line">المترافع</span> — إدارة المنصة</span>
     <span class="preview-note" id="admin-foot-note">بيانات تجريبية للعرض فقط</span>
