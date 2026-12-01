@@ -2,7 +2,10 @@ import * as api from '../api.js';
 import { esc, toast } from '../app.js';
 
 const mode = await api.detectMode();
-if (api.hasSession()) location.href = 'index.html';
+if (api.hasSession()) {
+  const u = api.getUser();
+  location.href = (u && u.account_type === 'platform_admin') ? 'admin.html' : 'index.html';
+}
 
 if (mode === 'demo') {
   document.body.classList.add('demo-mode');
@@ -47,8 +50,8 @@ formLogin.addEventListener('submit', async (e) => {
     return;
   }
   try {
-    await api.login(phone, password);
-    location.href = 'index.html';
+    const user = await api.login(phone, password);
+    location.href = (user && user.account_type === 'platform_admin') ? 'admin.html' : 'index.html';
   } catch (err) {
     showErr(err.message || 'تعذّر تسجيل الدخول');
   }
@@ -80,6 +83,11 @@ formReg.addEventListener('submit', async (e) => {
 document.getElementById('demo-enter-btn').addEventListener('click', () => {
   api.startDemoSession();
   location.href = 'index.html';
+});
+
+document.getElementById('admin-demo-btn').addEventListener('click', () => {
+  api.startAdminDemoSession();
+  location.href = 'admin.html';
 });
 
 document.getElementById('save-base').addEventListener('click', () => {

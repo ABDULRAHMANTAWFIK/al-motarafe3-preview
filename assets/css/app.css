@@ -163,3 +163,27 @@ table.ledger tbody tr.clickable{cursor:pointer}
 .ledger-box > h3{font-family:var(--font-head);font-weight:700;font-size:20px;margin-bottom:10px}
 .checkline{display:flex;gap:16px;flex-wrap:wrap;font-size:13.5px;font-weight:600;color:var(--ink-2);margin:6px 0 12px}
 .checkline label{display:inline-flex;gap:6px;align-items:center;cursor:pointer;font-family:var(--font-body);font-size:13.5px;margin:0}
+
+/* ---------- إدارة المنصة (Super Admin) — تمييز بصري واضح ----------
+   شريط ترويسة حبري داكن وختم «إدارة المنصة» بدل ترويسة المكتب
+   الورقية، حتى لا تختلط لوحة صاحب المنصة بسجلّ أي مكتب. */
+.admin-masthead{
+  display:flex;gap:22px;align-items:center;
+  background:linear-gradient(180deg,#1C303F,var(--ink));
+  color:#F4EEDF;margin:-6px -6px 0;padding:20px 26px 17px;
+  border-bottom:3.5px double var(--gold);
+}
+.am-seal{
+  flex:none;width:86px;height:86px;border:2px solid var(--gold);border-radius:50%;
+  display:flex;align-items:center;justify-content:center;text-align:center;
+  font-family:var(--font-head);font-weight:700;font-size:15.5px;line-height:1.35;color:var(--gold-soft);
+  box-shadow:inset 0 0 0 4px rgba(176,138,46,.25);
+}
+.am-center{flex:1;text-align:center}
+.am-brand{font-family:var(--font-brand);font-size:31px;font-weight:700;line-height:1.2}
+.am-brand .dot{color:var(--gold)}
+.am-sub{font-size:13px;color:#CBBE97;margin-top:3px}
+.am-side{flex:none;font-size:12.5px;color:#CBBE97;text-align:left;line-height:1.9}
+.am-side a{color:var(--gold-soft);font-weight:700}
+.am-side a:hover{text-decoration:underline}
+.admin-nav{border-bottom-color:var(--ink)}

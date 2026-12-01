@@ -13,6 +13,7 @@ const LS = {
   user: 'motarafe3.user',
   workspace: 'motarafe3.workspaceId',
   demo: 'motarafe3.demoSession',
+  adminDemo: 'motarafe3.adminDemo',
 };
 
 let _mode = null; // 'api' | 'demo'
@@ -47,10 +48,12 @@ export function saveSession({ access_token, refresh_token, user }) {
   if (refresh_token) localStorage.setItem(LS.refresh, refresh_token);
   if (user) localStorage.setItem(LS.user, JSON.stringify(user));
   localStorage.removeItem(LS.demo);
+  localStorage.removeItem(LS.adminDemo);
 }
 
 export function startDemoSession() {
   localStorage.setItem(LS.demo, '1');
+  localStorage.removeItem(LS.adminDemo);
   localStorage.setItem(LS.user, JSON.stringify({
     id: 'demo-user', full_name: 'أ. أحمد الشريف', phone: '0100 000 0000',
     account_type: 'office_owner',
@@ -58,8 +61,21 @@ export function startDemoSession() {
   setWorkspaceId('demo');
 }
 
+/** جلسة تجريبية لإدارة المنصة (platform_admin) — للمعاينة فقط. */
+export function startAdminDemoSession() {
+  localStorage.setItem(LS.demo, '1');
+  localStorage.setItem(LS.adminDemo, '1');
+  localStorage.setItem(LS.user, JSON.stringify({
+    id: 'admin-demo', full_name: 'إدارة منصة المترافع', phone: '0100 000 0001',
+    account_type: 'platform_admin',
+  }));
+  localStorage.removeItem(LS.workspace);
+}
+
+export function isAdminDemoSession() { return Boolean(localStorage.getItem(LS.adminDemo)); }
+
 export function clearSession() {
-  [LS.token, LS.refresh, LS.user, LS.workspace, LS.demo].forEach((k) => localStorage.removeItem(k));
+  [LS.token, LS.refresh, LS.user, LS.workspace, LS.demo, LS.adminDemo].forEach((k) => localStorage.removeItem(k));
 }
 
 export function hasSession() {
